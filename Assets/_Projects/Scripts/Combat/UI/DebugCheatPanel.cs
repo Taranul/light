@@ -7,7 +7,7 @@ namespace Expedition33.Combat
 {
     /// <summary>
     /// In-game cheat / debug panel. Toggle with [F12].
-    /// Provides: instant AP fill, force Overcharge, force Break, fill Gradient,
+    /// Provides: instant AP fill, force Overcharge, fill Gradient,
     /// toggle God Mode (player ignores all damage), and adjust timing windows.
     /// BattleManager must register itself via Register().
     /// </summary>
@@ -22,7 +22,6 @@ namespace Expedition33.Combat
         [Header("Buttons")]
         [SerializeField] private Button _fillAPButton;
         [SerializeField] private Button _fillOverchargeButton;
-        [SerializeField] private Button _forceBreakButton;
         [SerializeField] private Button _fillGradientButton;
         [SerializeField] private Button _godModeButton;
         [SerializeField] private Button _widenParryButton;
@@ -32,7 +31,6 @@ namespace Expedition33.Combat
         // Internal references injected by BattleManager
         private ActionPointPool _apPool;
         private OverchargeMeter _overchargeMeter;
-        private BreakMeter _breakMeter;
         private GradientMeter _gradientMeter;
         private CombatActorStats _playerStats;
 
@@ -51,9 +49,6 @@ namespace Expedition33.Combat
 
             if (_fillOverchargeButton != null)
                 _fillOverchargeButton.onClick.AddListener(CheatFillOvercharge);
-
-            if (_forceBreakButton != null)
-                _forceBreakButton.onClick.AddListener(CheatForceBreak);
 
             if (_fillGradientButton != null)
                 _fillGradientButton.onClick.AddListener(CheatFillGradient);
@@ -81,13 +76,11 @@ namespace Expedition33.Combat
         public void Register(
             ActionPointPool apPool,
             OverchargeMeter overchargeMeter,
-            BreakMeter breakMeter,
             GradientMeter gradientMeter,
             CombatActorStats playerStats)
         {
             _apPool = apPool;
             _overchargeMeter = overchargeMeter;
-            _breakMeter = breakMeter;
             _gradientMeter = gradientMeter;
             _playerStats = playerStats;
         }
@@ -123,13 +116,6 @@ namespace Expedition33.Combat
             if (_overchargeMeter == null) return;
             _overchargeMeter.AddCharge(_overchargeMeter.MaxCharges);
             Log("Cheat: Overcharge filled.");
-        }
-
-        private void CheatForceBreak()
-        {
-            if (_breakMeter == null) return;
-            _breakMeter.AddBreak(_breakMeter.MaxBreak);
-            Log("Cheat: Enemy posture broken.");
         }
 
         private void CheatFillGradient()

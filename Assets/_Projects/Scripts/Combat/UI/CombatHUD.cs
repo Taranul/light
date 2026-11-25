@@ -23,8 +23,6 @@ namespace Expedition33.Combat
         [SerializeField] private Image _enemyHpFill;
         [SerializeField] private TMP_Text _enemyHpText;
         [SerializeField] private TMP_Text _enemyNameText;
-        [SerializeField] private Image _enemyBreakFill;
-        [SerializeField] private TMP_Text _enemyBreakText;
         [SerializeField] private TMP_Text _enemyStatusText;
 
         [Header("Turn Timeline")]
@@ -317,25 +315,6 @@ namespace Expedition33.Combat
                     ShowSkillMenu(false);
                     OnSkillSelected?.Invoke(capturedSkill);
                 });
-            }
-        }
-
-        public void UpdateEnemyBreak(int current, int max, bool isBroken)
-        {
-            float ratio = max > 0 ? Mathf.Clamp01((float)current / max) : 0f;
-
-            if (_enemyBreakFill != null)
-            {
-                _enemyBreakFill.DOKill();
-                DOTween.To(() => _enemyBreakFill.fillAmount, x => _enemyBreakFill.fillAmount = x, ratio, 0.2f).SetEase(Ease.OutQuad);
-                _enemyBreakFill.color = isBroken ? new Color(1f, 0.4f, 0.1f, 1f) : new Color(0.85f, 0.5f, 1f, 1f);
-            }
-
-            if (_enemyBreakText != null)
-            {
-                _enemyBreakText.text = isBroken
-                    ? "<color=#FF8822><b>★ BROKEN! ★</b></color>"
-                    : $"BREAK  <b>{current}</b> / {max}";
             }
         }
 

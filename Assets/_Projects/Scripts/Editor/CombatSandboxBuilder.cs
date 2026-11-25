@@ -366,46 +366,6 @@ namespace Expedition33.EditorTools
             ehpFillImg.fillAmount = 1f;
             ehpFillImg.color = new Color(1f, 0.22f, 0.28f);
 
-            // Enemy Break Bar (Posture)
-            var ebrBgObj = new GameObject("BreakBarBackground");
-            ebrBgObj.transform.SetParent(enemyPanel.transform, false);
-            var ebrBgRect = ebrBgObj.AddComponent<RectTransform>();
-            ebrBgRect.anchorMin = new Vector2(0.06f, 0.38f);
-            ebrBgRect.anchorMax = new Vector2(0.94f, 0.50f);
-            ebrBgRect.offsetMin = Vector2.zero;
-            ebrBgRect.offsetMax = Vector2.zero;
-            var ebrBgImg = ebrBgObj.AddComponent<Image>();
-            ebrBgImg.color = new Color(0.20f, 0.12f, 0.25f, 1f);
-
-            var ebrFillObj = new GameObject("BreakBarFill");
-            ebrFillObj.transform.SetParent(ebrBgObj.transform, false);
-            var ebrFillRect = ebrFillObj.AddComponent<RectTransform>();
-            ebrFillRect.anchorMin = Vector2.zero;
-            ebrFillRect.anchorMax = Vector2.one;
-            ebrFillRect.offsetMin = Vector2.zero;
-            ebrFillRect.offsetMax = Vector2.zero;
-            var eBreakFillImg = ebrFillObj.AddComponent<Image>();
-            eBreakFillImg.sprite = solidWhiteSprite;
-            eBreakFillImg.type = Image.Type.Filled;
-            eBreakFillImg.fillMethod = Image.FillMethod.Horizontal;
-            eBreakFillImg.fillAmount = 0f;
-            eBreakFillImg.color = new Color(0.85f, 0.5f, 1f, 1f);
-
-            // Enemy Break Text
-            var ebrtObj = new GameObject("BreakText");
-            ebrtObj.transform.SetParent(enemyPanel.transform, false);
-            var ebrtRect = ebrtObj.AddComponent<RectTransform>();
-            ebrtRect.anchorMin = new Vector2(0.06f, 0.38f);
-            ebrtRect.anchorMax = new Vector2(0.94f, 0.50f);
-            ebrtRect.offsetMin = Vector2.zero;
-            ebrtRect.offsetMax = Vector2.zero;
-            var eBreakText = ebrtObj.AddComponent<TextMeshProUGUI>();
-            eBreakText.fontSize = 15;
-            eBreakText.fontStyle = FontStyles.Bold;
-            eBreakText.alignment = TextAlignmentOptions.Center;
-            eBreakText.color = new Color(1f, 0.95f, 0.9f);
-            eBreakText.text = "BREAK  <b>0</b> / 100";
-
             // Enemy Status Text
             var estObj = new GameObject("EnemyStatusText");
             estObj.transform.SetParent(enemyPanel.transform, false);
@@ -866,8 +826,6 @@ namespace Expedition33.EditorTools
             soHud.FindProperty("_enemyHpFill").objectReferenceValue = ehpFillImg;
             soHud.FindProperty("_enemyHpText").objectReferenceValue = ehtText;
             soHud.FindProperty("_enemyNameText").objectReferenceValue = enText;
-            soHud.FindProperty("_enemyBreakFill").objectReferenceValue = eBreakFillImg;
-            soHud.FindProperty("_enemyBreakText").objectReferenceValue = eBreakText;
             soHud.FindProperty("_enemyStatusText").objectReferenceValue = eStatusText;
             soHud.FindProperty("_turnTimelineUI").objectReferenceValue = turnTimelineUI;
             soHud.FindProperty("_commandMenuRoot").objectReferenceValue = cmdMenu;
@@ -1056,7 +1014,6 @@ namespace Expedition33.EditorTools
 
             var cpFillAPBtn = CreateCheatBtn("Fill AP (+6)", new Color(0.12f, 0.25f, 0.38f, 0.95f));
             var cpFillOverchargeBtn = CreateCheatBtn("Fill Overcharge (+3)", new Color(0.20f, 0.30f, 0.38f, 0.95f));
-            var cpForceBreakBtn = CreateCheatBtn("Force Enemy Break", new Color(0.35f, 0.15f, 0.25f, 0.95f));
             var cpFillGradientBtn = CreateCheatBtn("Fill Gradient (100%)", new Color(0.32f, 0.18f, 0.44f, 0.95f));
             var cpGodModeBtn = CreateCheatBtn("Toggle God Mode", new Color(0.15f, 0.35f, 0.15f, 0.95f));
             var cpWidenParryBtn = CreateCheatBtn("Widen Parry (2x)", new Color(0.22f, 0.25f, 0.35f, 0.95f));
@@ -1068,7 +1025,6 @@ namespace Expedition33.EditorTools
             soCp.FindProperty("_statusLabel").objectReferenceValue = cpsText;
             soCp.FindProperty("_fillAPButton").objectReferenceValue = cpFillAPBtn;
             soCp.FindProperty("_fillOverchargeButton").objectReferenceValue = cpFillOverchargeBtn;
-            soCp.FindProperty("_forceBreakButton").objectReferenceValue = cpForceBreakBtn;
             soCp.FindProperty("_fillGradientButton").objectReferenceValue = cpFillGradientBtn;
             soCp.FindProperty("_godModeButton").objectReferenceValue = cpGodModeBtn;
             soCp.FindProperty("_widenParryButton").objectReferenceValue = cpWidenParryBtn;
@@ -1083,14 +1039,14 @@ namespace Expedition33.EditorTools
             var skillCleave = AssetDatabase.LoadAssetAtPath<SkillDefinitionSO>(dataDir + "/Skill_OverchargeCleave.asset");
             if (skillCleave == null)
             {
-                skillCleave = SkillDefinitionSO.CreateSkill("Overcharge Cleave", 3, 2.2f, "Heavy blow discharging Overcharge for bonus break force.", breakDamage: 50, status: StatusEffectType.Burn, statusDuration: 2, consumesOvercharge: true);
+                skillCleave = SkillDefinitionSO.CreateSkill("Overcharge Cleave", 3, 2.2f, "Heavy blow discharging Overcharge.", status: StatusEffectType.Burn, statusDuration: 2, consumesOvercharge: true);
                 AssetDatabase.CreateAsset(skillCleave, dataDir + "/Skill_OverchargeCleave.asset");
             }
 
             var skillFlurry = AssetDatabase.LoadAssetAtPath<SkillDefinitionSO>(dataDir + "/Skill_SwiftFlurry.asset");
             if (skillFlurry == null)
             {
-                skillFlurry = SkillDefinitionSO.CreateSkill("Swift Flurry", 2, 1.5f, "Quick dual-hit flurry inflicting Weaken.", breakDamage: 25, status: StatusEffectType.Weaken, statusDuration: 2, consumesOvercharge: false);
+                skillFlurry = SkillDefinitionSO.CreateSkill("Swift Flurry", 2, 1.5f, "Quick dual-hit flurry inflicting Weaken.", status: StatusEffectType.Weaken, statusDuration: 2, consumesOvercharge: false);
                 AssetDatabase.CreateAsset(skillFlurry, dataDir + "/Skill_SwiftFlurry.asset");
             }
 

@@ -8,42 +8,7 @@ namespace Expedition33.Tests
     public class Milestone5Tests
     {
         // -------------------------------------------------------------------------
-        // 1. Break System Tests
-        // -------------------------------------------------------------------------
-        [Test]
-        public void BreakMeter_AccumulatesBreak_AndTriggersBrokenAtMax()
-        {
-            var breakMeter = new BreakMeter(maxBreak: 100, brokenDamageMultiplier: 1.75f);
-            Assert.IsFalse(breakMeter.IsBroken);
-            Assert.AreEqual(0, breakMeter.CurrentBreak);
-
-            bool broke = breakMeter.AddBreak(60);
-            Assert.IsFalse(broke);
-            Assert.IsFalse(breakMeter.IsBroken);
-            Assert.AreEqual(60, breakMeter.CurrentBreak);
-
-            broke = breakMeter.AddBreak(40);
-            Assert.IsTrue(broke);
-            Assert.IsTrue(breakMeter.IsBroken);
-            Assert.AreEqual(100, breakMeter.CurrentBreak);
-            Assert.AreEqual(1.75f, breakMeter.BrokenDamageMultiplier);
-        }
-
-        [Test]
-        public void BreakMeter_ConsumeBrokenTurn_ClearsBrokenAndResetsPosture()
-        {
-            var breakMeter = new BreakMeter(maxBreak: 100, brokenDamageMultiplier: 1.75f);
-            breakMeter.AddBreak(100);
-            Assert.IsTrue(breakMeter.IsBroken);
-
-            breakMeter.ConsumeBrokenTurn();
-            Assert.IsFalse(breakMeter.IsBroken);
-            Assert.AreEqual(0, breakMeter.CurrentBreak);
-            Assert.AreEqual(1.0f, breakMeter.BrokenDamageMultiplier);
-        }
-
-        // -------------------------------------------------------------------------
-        // 2. Status Effects Tests
+        // 1. Status Effects Tests
         // -------------------------------------------------------------------------
         [Test]
         public void StatusEffectController_Burn_DealsDamageAndExpires()

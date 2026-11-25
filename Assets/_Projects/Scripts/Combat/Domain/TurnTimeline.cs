@@ -1,40 +1,44 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 
 namespace Expedition33.Combat
 {
     public class TurnTimeline
     {
-        private class TimelineEntry
-        {
-            public CombatActorStats Actor { get; }
-            public float CurrentActionGauge { get; set; }
-
-            public TimelineEntry(CombatActorStats actor)
-            {
-                Actor = actor;
-                CurrentActionGauge = 0f;
-            }
-        }
-
-        private readonly List<TimelineEntry> _entries = new();
-        private const float ActionThreshold = 100f;
+        private readonly List<CombatActorStats> _actors = new();
+        private int _nextIndex;
 
         public event Action OnTimelineUpdated;
 
         public void RegisterActor(CombatActorStats actor)
         {
-            if (_entries.Exists(e => e.Actor == actor))
+            if (actor == null || _actors.Contains(actor))
                 return;
 
-            _entries.Add(new TimelineEntry(actor));
+            _actors.Add(actor);
             OnTimelineUpdated?.Invoke();
         }
 
         public void UnregisterActor(CombatActorStats actor)
         {
-            _entries.RemoveAll(e => e.Actor == actor);
+            int removedIndex = _actors.IndexOf(actor);
+            if (removedIndex < 0)
+                return;
+
+            _actors.RemoveAt(removedIndex);
+            if (_actors.Count == 0)
+            {
+                _nextIndex = 0;
+            }
+            else if (removedIndex < _nextIndex)
+            {
+                _nextIndex--;
+            }
+            else if (_nextIndex >= _actors.Count)
+            {
+                _nextIndex = 0;
+            }
+
             OnTimelineUpdated?.Invoke();
         }
 
@@ -42,87 +46,49 @@ namespace Expedition33.Combat
         {
             RemoveDefeatedActors();
 
-            if (_entries.Count == 0)
+            if (_actors.Count == 0)
                 return null;
 
-            // Advance gauges until at least one actor reaches ActionThreshold
-            while (true)
-            {
-                TimelineEntry readyEntry = null;
-                float highestGauge = -1f;
-
-                foreach (TimelineEntry entry in _entries)
-                {
-                    if (entry.CurrentActionGauge >= ActionThreshold && entry.CurrentActionGauge > highestGauge)
-                    {
-                        highestGauge = entry.CurrentActionGauge;
-                        readyEntry = entry;
-                    }
-                }
-
-                if (readyEntry != null)
-                {
-                    // Reset gauge upon taking turn
-                    readyEntry.CurrentActionGauge -= ActionThreshold;
-                    OnTimelineUpdated?.Invoke();
-                    return readyEntry.Actor;
-                }
-
-                // Advance all active actors by their Agility speed
-                foreach (TimelineEntry entry in _entries)
-                {
-                    entry.CurrentActionGauge += Mathf.Max(1, entry.Actor.Agility);
-                }
-            }
+            CombatActorStats actor = _actors[_nextIndex];
+            _nextIndex = (_nextIndex + 1) % _actors.Count;
+            OnTimelineUpdated?.Invoke();
+            return actor;
         }
 
         public List<CombatActorStats> PreviewUpcomingTurns(int count)
         {
             var previewList = new List<CombatActorStats>();
-            if (_entries.Count == 0)
+            if (count <= 0)
                 return previewList;
 
-            // Clone gauge states for simulation
-            var simulatedGauges = new List<(CombatActorStats actor, float gauge)>();
-            foreach (TimelineEntry entry in _entries)
+            var aliveActors = new List<CombatActorStats>();
+            int simulatedStartIndex = 0;
+
+            for (int i = 0; i < _actors.Count; i++)
             {
-                if (!entry.Actor.IsDefeated)
+                if (i == _nextIndex)
                 {
-                    simulatedGauges.Add((entry.Actor, entry.CurrentActionGauge));
+                    simulatedStartIndex = aliveActors.Count;
+                }
+
+                if (!_actors[i].IsDefeated)
+                {
+                    aliveActors.Add(_actors[i]);
                 }
             }
 
-            if (simulatedGauges.Count == 0)
+            if (aliveActors.Count == 0)
                 return previewList;
 
-            while (previewList.Count < count)
+            if (simulatedStartIndex >= aliveActors.Count)
             {
-                int readyIndex = -1;
-                float highest = -1f;
+                simulatedStartIndex = 0;
+            }
 
-                for (int i = 0; i < simulatedGauges.Count; i++)
-                {
-                    if (simulatedGauges[i].gauge >= ActionThreshold && simulatedGauges[i].gauge > highest)
-                    {
-                        highest = simulatedGauges[i].gauge;
-                        readyIndex = i;
-                    }
-                }
-
-                if (readyIndex != -1)
-                {
-                    var ready = simulatedGauges[readyIndex];
-                    previewList.Add(ready.actor);
-                    simulatedGauges[readyIndex] = (ready.actor, ready.gauge - ActionThreshold);
-                }
-                else
-                {
-                    for (int i = 0; i < simulatedGauges.Count; i++)
-                    {
-                        var entry = simulatedGauges[i];
-                        simulatedGauges[i] = (entry.actor, entry.gauge + Mathf.Max(1, entry.actor.Agility));
-                    }
-                }
+            for (int i = 0; i < count; i++)
+            {
+                int index = (simulatedStartIndex + i) % aliveActors.Count;
+                previewList.Add(aliveActors[index]);
             }
 
             return previewList;
@@ -130,7 +96,22 @@ namespace Expedition33.Combat
 
         private void RemoveDefeatedActors()
         {
-            _entries.RemoveAll(e => e.Actor.IsDefeated);
+            for (int i = _actors.Count - 1; i >= 0; i--)
+            {
+                if (_actors[i].IsDefeated)
+                {
+                    _actors.RemoveAt(i);
+                    if (i < _nextIndex)
+                    {
+                        _nextIndex--;
+                    }
+                }
+            }
+
+            if (_actors.Count == 0 || _nextIndex >= _actors.Count)
+            {
+                _nextIndex = 0;
+            }
         }
     }
 }

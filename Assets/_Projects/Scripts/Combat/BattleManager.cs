@@ -41,7 +41,6 @@ namespace Expedition33.Combat
         private ActionPointPool _apPool;
         private CombatActorStats _playerStats;
         private CombatActorStats _enemyStats;
-        private BreakMeter _enemyBreakMeter;
         private OverchargeMeter _playerOverchargeMeter;
         private StanceController _playerStanceController;
         private StatusEffectController _playerStatusController;
@@ -58,7 +57,6 @@ namespace Expedition33.Combat
         public CombatActorStats EnemyStats => _enemyStats;
         public ActionPointPool APPool => _apPool;
         public BattleStateMachine StateMachine => _stateMachine;
-        public BreakMeter EnemyBreakMeter => _enemyBreakMeter;
         public OverchargeMeter PlayerOverchargeMeter => _playerOverchargeMeter;
         public StanceController PlayerStanceController => _playerStanceController;
         public StatusEffectController PlayerStatusController => _playerStatusController;
@@ -131,23 +129,10 @@ namespace Expedition33.Combat
             _timeline.RegisterActor(_enemyStats);
 
             // Setup Milestone 5 Mechanics
-            _enemyBreakMeter = new BreakMeter(maxBreak: 100, brokenDamageMultiplier: 1.75f);
             _playerOverchargeMeter = new OverchargeMeter(maxCharges: 3);
             _playerStanceController = new StanceController(CombatStance.Balanced);
             _playerStatusController = new StatusEffectController();
             _enemyStatusController = new StatusEffectController();
-
-            _enemyBreakMeter.OnBreakChanged += (cur, max) =>
-            {
-                _hud?.UpdateEnemyBreak(cur, max, _enemyBreakMeter.IsBroken);
-            };
-
-            _enemyBreakMeter.OnBroken += () =>
-            {
-                _audioPlayer?.PlayBreakShatter();
-                _gameFeel?.TriggerHitStop(true);
-                _gameFeel?.TriggerCameraShake(2.0f);
-            };
 
             _playerOverchargeMeter.OnOverchargeChanged += (cur, max) =>
             {
@@ -196,7 +181,7 @@ namespace Expedition33.Combat
             // Register Cheat Panel
             if (_cheatPanel != null)
             {
-                _cheatPanel.Register(_apPool, _playerOverchargeMeter, _enemyBreakMeter, _gradientMeter, _playerStats);
+                _cheatPanel.Register(_apPool, _playerOverchargeMeter, _gradientMeter, _playerStats);
             }
 
             // Connect Result Screen
@@ -216,7 +201,6 @@ namespace Expedition33.Combat
                 _hud.OnGradientSelected += HandlePlayerGradientSelected;
                 _hud.OnStanceToggleRequested += HandleStanceToggleRequested;
 
-                _hud.UpdateEnemyBreak(_enemyBreakMeter.CurrentBreak, _enemyBreakMeter.MaxBreak, false);
                 _hud.UpdatePlayerOvercharge(_playerOverchargeMeter.CurrentCharges, _playerOverchargeMeter.MaxCharges);
                 _hud.UpdatePlayerStance(_playerStanceController.CurrentStance);
                 _hud.UpdateGradient(_gradientMeter.CurrentCharge, _gradientMeter.MaxCharge);
@@ -271,8 +255,8 @@ namespace Expedition33.Combat
         {
             _playerSkills = new List<SkillDefinitionSO>
             {
-                SkillDefinitionSO.CreateSkill("Overcharge Cleave", 3, 2.2f, "Heavy blow discharging Overcharge for bonus break force.", breakDamage: 50, status: StatusEffectType.Burn, statusDuration: 2, consumesOvercharge: true),
-                SkillDefinitionSO.CreateSkill("Swift Flurry", 2, 1.5f, "Quick dual-hit flurry inflicting Weaken.", breakDamage: 25, status: StatusEffectType.Weaken, statusDuration: 2, consumesOvercharge: false)
+                SkillDefinitionSO.CreateSkill("Overcharge Cleave", 3, 2.2f, "Heavy blow discharging Overcharge.", status: StatusEffectType.Burn, statusDuration: 2, consumesOvercharge: true),
+                SkillDefinitionSO.CreateSkill("Swift Flurry", 2, 1.5f, "Quick dual-hit flurry inflicting Weaken.", status: StatusEffectType.Weaken, statusDuration: 2, consumesOvercharge: false)
             };
         }
 
@@ -355,9 +339,8 @@ namespace Expedition33.Combat
             FloatingCombatText.Spawn(_playerView.transform.position + Vector3.up * 1.8f, $"STANCE: {next}", Color.white, 1.2f);
         }
 
-        private void ApplyDamageAndBreakToEnemy(
+        private void ApplyDamageToEnemy(
             float baseDamageMultiplier,
-            int baseBreakAmount,
             bool isCrit,
             string actionLabel,
             Vector3 hitPosition)
@@ -365,10 +348,9 @@ namespace Expedition33.Combat
             float stanceAtk = _playerStanceController != null ? _playerStanceController.GetAttackMultiplier() : 1.0f;
             float statusAtk = _playerStatusController != null ? _playerStatusController.GetAttackMultiplier() : 1.0f;
             float incomingMod = _enemyStatusController != null ? _enemyStatusController.GetIncomingDamageMultiplier() : 1.0f;
-            float brokenMod = (_enemyBreakMeter != null && _enemyBreakMeter.IsBroken) ? _enemyBreakMeter.BrokenDamageMultiplier : 1.0f;
             float pictoAtk = _playerLoadout != null ? (1.0f + _playerLoadout.GetTotalAttackBonus()) : 1.0f;
 
-            float combinedMultiplier = baseDamageMultiplier * stanceAtk * statusAtk * incomingMod * brokenMod * pictoAtk;
+            float combinedMultiplier = baseDamageMultiplier * stanceAtk * statusAtk * incomingMod * pictoAtk;
 
             DamageResult result = DamageCalculator.CalculateDamage(_playerStats, _enemyStats, combinedMultiplier, isCrit);
             _enemyStats.ApplyDamage(result.MitigatedDamage);
@@ -394,31 +376,23 @@ namespace Expedition33.Combat
             int gradHitBonus = _playerLoadout != null ? _playerLoadout.GetGradientOnHitBonus() : 0;
             _gradientMeter?.AddCharge(12 + gradHitBonus);
 
-            bool brokenThisHit = _enemyBreakMeter != null && _enemyBreakMeter.AddBreak(baseBreakAmount);
-
             _enemyView.PlayHitReact();
-            _enemyView.FlashColor(isCrit || brokenThisHit ? Color.yellow : Color.red, 0.25f);
+            _enemyView.FlashColor(isCrit ? Color.yellow : Color.red, 0.25f);
             _audioPlayer?.PlayHit();
-            _gameFeel?.TriggerHitStop(isCrit || brokenThisHit);
-            _gameFeel?.TriggerCameraShake(brokenThisHit ? 2.0f : (isCrit ? 1.5f : 1.0f));
+            _gameFeel?.TriggerHitStop(isCrit);
+            _gameFeel?.TriggerCameraShake(isCrit ? 1.5f : 1.0f);
 
             string critTag = isCrit ? " [CRIT]" : "";
-            string brokenTag = (_enemyBreakMeter != null && _enemyBreakMeter.IsBroken) ? " [1.75x BROKEN]" : "";
             string labelTag = !string.IsNullOrEmpty(actionLabel) ? $" [{actionLabel.ToUpper()}]" : "";
 
-            Color textColor = (_enemyBreakMeter != null && _enemyBreakMeter.IsBroken) ? new Color(1f, 0.5f, 0.2f) : (isCrit ? Color.yellow : Color.white);
+            Color textColor = isCrit ? Color.yellow : Color.white;
 
             FloatingCombatText.Spawn(
                 hitPosition,
-                $"-{result.MitigatedDamage}{labelTag}{critTag}{brokenTag}",
+                $"-{result.MitigatedDamage}{labelTag}{critTag}",
                 textColor,
-                isCrit || (_enemyBreakMeter != null && _enemyBreakMeter.IsBroken) ? 1.5f : 1.1f
+                isCrit ? 1.5f : 1.1f
             );
-
-            if (brokenThisHit)
-            {
-                FloatingCombatText.Spawn(_enemyView.transform.position + Vector3.up * 1.5f, "★ BROKEN! ★", new Color(1f, 0.4f, 0.1f), 1.8f);
-            }
         }
 
         private void RefreshTimelineHUD()
@@ -596,13 +570,11 @@ namespace Expedition33.Combat
 
             float multiplier = 1f;
             bool isCrit = false;
-            int breakAmount = 15;
 
             if (qteResult == QTEOutcome.Perfect)
             {
                 multiplier = 1.5f;
                 isCrit = true;
-                breakAmount = 30;
                 _playerOverchargeMeter.AddCharge(1);
                 _audioPlayer?.PlayQTESuccess();
                 FloatingCombatText.Spawn(_playerView.transform.position + Vector3.up * 1.5f, "+1 OVERCHARGE", new Color(1f, 0.85f, 0.2f), 1.3f);
@@ -610,15 +582,13 @@ namespace Expedition33.Combat
             else if (qteResult == QTEOutcome.Good)
             {
                 multiplier = 1.15f;
-                breakAmount = 20;
             }
             else
             {
                 multiplier = 0.85f;
-                breakAmount = 10;
             }
 
-            ApplyDamageAndBreakToEnemy(multiplier, breakAmount, isCrit, "Strike", _enemyView.transform.position);
+            ApplyDamageToEnemy(multiplier, isCrit, "Strike", _enemyView.transform.position);
 
             yield return new WaitForSeconds(0.4f);
 
@@ -688,7 +658,6 @@ namespace Expedition33.Combat
             }
 
             float extraMultiplier = 0f;
-            int extraBreak = 0;
 
             if (skill.ConsumesOvercharge)
             {
@@ -696,16 +665,14 @@ namespace Expedition33.Combat
                 if (charges > 0)
                 {
                     extraMultiplier = charges * 0.35f;
-                    extraBreak = charges * 25;
                     _audioPlayer?.PlayOverchargeSurge();
                     FloatingCombatText.Spawn(_playerView.transform.position + Vector3.up * 1.5f, $"OVERCHARGE x{charges}!", Color.cyan, 1.4f);
                 }
             }
 
             float finalMultiplier = (skill.DamageMultiplier + extraMultiplier) * bonusMultiplier;
-            int finalBreak = skill.BreakDamage + extraBreak;
 
-            ApplyDamageAndBreakToEnemy(finalMultiplier, finalBreak, isCrit, skill.SkillName, _enemyView.transform.position);
+            ApplyDamageToEnemy(finalMultiplier, isCrit, skill.SkillName, _enemyView.transform.position);
 
             if (skill.InflictedStatus != StatusEffectType.None && !_enemyStats.IsDefeated)
             {
@@ -777,9 +744,8 @@ namespace Expedition33.Combat
                     {
                         bool isWeak = hitbox.HitboxType == HitboxType.WeakPoint;
                         float baseMult = isWeak ? 2.0f : 1.0f;
-                        int breakAmount = isWeak ? 40 : 15;
 
-                        ApplyDamageAndBreakToEnemy(baseMult, breakAmount, isWeak, isWeak ? "Weak Point" : "Shot", hit.point);
+                        ApplyDamageToEnemy(baseMult, isWeak, isWeak ? "Weak Point" : "Shot", hit.point);
 
                         if (isWeak)
                         {
@@ -907,12 +873,10 @@ namespace Expedition33.Combat
             yield return new WaitForSeconds(0.52f);
 
             _audioPlayer?.PlayWeakPointHit();
-            _audioPlayer?.PlayBreakShatter();
 
-            // Massive damage + break force (ApplyDamageAndBreakToEnemy handles hit react, flash, hitstop, and shake)
+            // Massive damage (ApplyDamageToEnemy handles hit react, flash, hitstop, and shake)
             float gradientDmgMult = 3.6f;
-            int gradientBreak = 80;
-            ApplyDamageAndBreakToEnemy(gradientDmgMult, gradientBreak, true, "Lumiere Eclipse", _enemyView.transform.position);
+            ApplyDamageToEnemy(gradientDmgMult, true, "Lumiere Eclipse", _enemyView.transform.position);
 
             yield return new WaitForSeconds(0.6f);
 
@@ -947,19 +911,6 @@ namespace Expedition33.Combat
 
             if (_enemyStats.IsDefeated)
             {
-                yield break;
-            }
-
-            // Check if enemy is posture broken
-            if (_enemyBreakMeter.IsBroken)
-            {
-                FloatingCombatText.Spawn(_enemyView.transform.position + Vector3.up * 1.5f, "TURN SKIPPED (BROKEN)", new Color(1f, 0.5f, 0.2f), 1.6f);
-                _audioPlayer?.PlayTelegraphWindup();
-
-                _enemyBreakMeter.ConsumeBrokenTurn();
-                _hud?.UpdateEnemyBreak(_enemyBreakMeter.CurrentBreak, _enemyBreakMeter.MaxBreak, _enemyBreakMeter.IsBroken);
-
-                yield return new WaitForSeconds(1.2f);
                 yield break;
             }
 
@@ -1134,7 +1085,7 @@ namespace Expedition33.Combat
                     bool counterComplete = false;
                     _playerView.PlayCounterAttack(_enemyView.transform.position, () =>
                     {
-                        ApplyDamageAndBreakToEnemy(1.4f, 40, true, "Counter", _enemyView.transform.position);
+                        ApplyDamageToEnemy(1.4f, true, "Counter", _enemyView.transform.position);
                     }, () => counterComplete = true);
 
                     while (!counterComplete)

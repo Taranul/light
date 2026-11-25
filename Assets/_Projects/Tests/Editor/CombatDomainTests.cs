@@ -59,7 +59,7 @@ namespace Expedition33.Tests
         }
 
         [Test]
-        public void TurnTimeline_HighAgilityActorTakesMoreTurns()
+        public void TurnTimeline_AlternatesTurnsStrictlyInOrder()
         {
             var fast = new CombatActorStats("Fast", 100, 10, 5, 30, true);
             var slow = new CombatActorStats("Slow", 100, 10, 5, 10, false);
@@ -70,10 +70,16 @@ namespace Expedition33.Tests
 
             List<CombatActorStats> upcoming = timeline.PreviewUpcomingTurns(4);
 
-            int fastCount = upcoming.FindAll(a => a == fast).Count;
-            int slowCount = upcoming.FindAll(a => a == slow).Count;
+            Assert.AreEqual(4, upcoming.Count);
+            Assert.AreSame(fast, upcoming[0]);
+            Assert.AreSame(slow, upcoming[1]);
+            Assert.AreSame(fast, upcoming[2]);
+            Assert.AreSame(slow, upcoming[3]);
 
-            Assert.Greater(fastCount, slowCount);
+            Assert.AreSame(fast, timeline.GetNextTurnActor());
+            Assert.AreSame(slow, timeline.GetNextTurnActor());
+            Assert.AreSame(fast, timeline.GetNextTurnActor());
+            Assert.AreSame(slow, timeline.GetNextTurnActor());
         }
     }
 }
