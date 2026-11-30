@@ -36,6 +36,9 @@ namespace Expedition33.Combat
         [SerializeField] private List<PictoDefinitionSO> _equippedPictos;
         [SerializeField] private List<LuminaDefinitionSO> _equippedLuminas;
 
+        [Header("Level Options")]
+        [SerializeField] private bool _allowFreeAim = true;
+
         private BattleStateMachine _stateMachine;
         private TurnTimeline _timeline;
         private ActionPointPool _apPool;
@@ -65,6 +68,7 @@ namespace Expedition33.Combat
         public PictoLoadout PlayerLoadout => _playerLoadout;
         public BattleResultScreen ResultScreen => _resultScreen;
         public DebugCheatPanel CheatPanel => _cheatPanel;
+        public bool AllowFreeAim => _allowFreeAim;
 
         public T GetPlayerMechanic<T>() where T : class, ICharacterMechanic
         {
@@ -72,6 +76,16 @@ namespace Expedition33.Combat
             {
                 if (mechanic is T typed)
                     return typed;
+            }
+            return null;
+        }
+
+        private FreeAimMechanic GetActiveFreeAimMechanic()
+        {
+            foreach (var mechanic in _playerMechanics)
+            {
+                if (mechanic is FreeAimMechanic freeAim && freeAim.IsEnabled)
+                    return freeAim;
             }
             return null;
         }
@@ -200,9 +214,12 @@ namespace Expedition33.Combat
                 _hud.OnStanceToggleRequested += HandleStanceToggleRequested;
 
                 _hud.SetOverchargeVisible(false);
+                _hud.SetFreeAimVisible(false);
                 _hud.UpdatePlayerStance(_playerStanceController.CurrentStance);
                 _hud.UpdateGradient(_gradientMeter.CurrentCharge, _gradientMeter.MaxCharge);
             }
+
+            _freeAimHUD?.Hide();
 
             InitializePlayerMechanics();
 
@@ -218,7 +235,18 @@ namespace Expedition33.Combat
             if (_playerData == null || _playerData.Mechanics == null)
                 return;
 
-            var context = new CombatMechanicContext(_playerView, _hud, _audioPlayer, _playerLoadout, _cheatPanel);
+            var context = new CombatMechanicContext(
+                _playerView,
+                _hud,
+                _audioPlayer,
+                _playerLoadout,
+                _cheatPanel,
+                _apPool,
+                _enemyStats,
+                _cameraController,
+                _freeAimHUD,
+                ApplyDamageToEnemy,
+                _allowFreeAim);
             foreach (var mechanicAsset in _playerData.Mechanics)
             {
                 if (mechanicAsset == null)
@@ -332,11 +360,12 @@ namespace Expedition33.Combat
 
         private void HandlePlayerFreeAimSelected()
         {
-            if (!CanSelectPlayerAction())
+            FreeAimMechanic freeAim = GetActiveFreeAimMechanic();
+            if (!CanSelectPlayerAction() || freeAim == null)
                 return;
 
             _audioPlayer?.PlayButtonClick();
-            if (_apPool.CanSpend(1))
+            if (freeAim.CanEnterFreeAim(_apPool))
             {
                 _selectedAction = CombatActionType.FreeAim;
                 _selectedSkill = null;
@@ -725,135 +754,11 @@ namespace Expedition33.Combat
 
         private IEnumerator ExecutePlayerFreeAim()
         {
-            // 1. Blend Camera to over-the-shoulder
-            bool camReady = false;
-            if (_cameraController != null)
-            {
-                _cameraController.BlendToFreeAim(0.35f, () => camReady = true);
-            }
-            else
-            {
-                camReady = true;
-            }
+            FreeAimMechanic freeAim = GetActiveFreeAimMechanic();
+            if (freeAim == null)
+                yield break;
 
-            while (!camReady)
-                yield return null;
-
-            // 2. Activate Free Aim HUD
-            Camera activeCam = (_cameraController != null && _cameraController.TargetCamera != null)
-                ? _cameraController.TargetCamera
-                : Camera.main;
-
-            if (_freeAimHUD != null)
-            {
-                _freeAimHUD.Show(activeCam);
-                _freeAimHUD.UpdateAmmo(_apPool.CurrentAP);
-            }
-
-            const float totalDuration = 4.0f;
-            float timer = totalDuration;
-            bool exitRequested = false;
-
-            Action<Vector2> handleFire = screenPos =>
-            {
-                if (!_apPool.CanSpend(1) || _enemyStats.IsDefeated || activeCam == null)
-                    return;
-
-                _apPool.TrySpend(1);
-                _freeAimHUD?.UpdateAmmo(_apPool.CurrentAP);
-                _audioPlayer?.PlayGunshot();
-
-                // Fire raycast into 3D world
-                Ray ray = activeCam.ScreenPointToRay(screenPos);
-                if (Physics.Raycast(ray, out RaycastHit hit, 60f))
-                {
-                    var hitbox = hit.collider.GetComponent<CombatHitbox>();
-                    if (hitbox != null)
-                    {
-                        bool isWeak = hitbox.HitboxType == HitboxType.WeakPoint;
-                        float baseMult = isWeak ? 2.0f : 1.0f;
-
-                        ApplyDamageToEnemy(baseMult, isWeak, isWeak ? "Weak Point" : "Shot", hit.point);
-
-                        if (isWeak)
-                        {
-                            _audioPlayer?.PlayWeakPointHit();
-                        }
-
-                        if (_enemyStats.IsDefeated)
-                        {
-                            exitRequested = true;
-                        }
-                    }
-                    else
-                    {
-                        // Struck environment / missed
-                        FloatingCombatText.Spawn(hit.point, "MISS", Color.gray, 0.9f);
-                    }
-                }
-            };
-
-            Action handleCancel = () =>
-            {
-                exitRequested = true;
-            };
-
-            if (_freeAimHUD != null)
-            {
-                _freeAimHUD.OnFireRequested += handleFire;
-                _freeAimHUD.OnCancelRequested += handleCancel;
-            }
-
-            // Real-time Aim Loop
-            while (timer > 0f && !exitRequested && !_enemyStats.IsDefeated)
-            {
-                timer -= Time.deltaTime;
-
-                if (_freeAimHUD != null && activeCam != null)
-                {
-                    _freeAimHUD.UpdateTimer(timer, totalDuration);
-
-                    // Hover detection for dynamic reticle highlight
-                    Ray hoverRay = activeCam.ScreenPointToRay(_freeAimHUD.CrosshairScreenPosition);
-                    if (Physics.Raycast(hoverRay, out RaycastHit hoverHit, 60f))
-                    {
-                        var hitbox = hoverHit.collider.GetComponent<CombatHitbox>();
-                        _freeAimHUD.SetTargetState(hitbox != null ? hitbox.HitboxType : null);
-                    }
-                    else
-                    {
-                        _freeAimHUD.SetTargetState(null);
-                    }
-                }
-                else if (_freeAimHUD != null)
-                {
-                    _freeAimHUD.UpdateTimer(timer, totalDuration);
-                }
-
-                if (_apPool.CurrentAP <= 0)
-                {
-                    yield return new WaitForSeconds(0.4f);
-                    break;
-                }
-
-                yield return null;
-            }
-
-            // Cleanup & Exit
-            if (_freeAimHUD != null)
-            {
-                _freeAimHUD.OnFireRequested -= handleFire;
-                _freeAimHUD.OnCancelRequested -= handleCancel;
-                _freeAimHUD.Hide();
-            }
-
-            if (_enemyStats.IsDefeated && _cameraController != null)
-            {
-                bool camReturned = false;
-                _cameraController.BlendToDefault(0.35f, () => camReturned = true);
-                while (!camReturned)
-                    yield return null;
-            }
+            yield return freeAim.ExecuteRoutine();
         }
 
         private IEnumerator ExecutePlayerGradientAttack()

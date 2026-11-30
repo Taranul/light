@@ -49,10 +49,11 @@ namespace Expedition33.Combat
             }
         }
 
-        public void Show(Camera aimCamera)
+        public void Show(Camera aimCamera, int apCostPerShot = 1)
         {
             _aimCamera = aimCamera != null ? aimCamera : Camera.main;
             _isActive = true;
+            int cost = Mathf.Max(1, apCostPerShot);
 
             if (_container != null)
                 _container.SetActive(true);
@@ -61,7 +62,7 @@ namespace Expedition33.Combat
                 _weakPointPromptText.text = string.Empty;
 
             if (_controlsPromptText != null)
-                _controlsPromptText.text = "<b>[LEFT CLICK]</b> FIRE (1 AP)   |   <b>[RIGHT CLICK / ESC]</b> FINISH";
+                _controlsPromptText.text = $"<b>[LEFT CLICK]</b> FIRE ({cost} AP)   |   <b>[RIGHT CLICK / ESC]</b> FINISH";
 
             // Center crosshair initially
             if (_crosshairRect != null)
@@ -94,11 +95,13 @@ namespace Expedition33.Combat
             }
         }
 
-        public void UpdateAmmo(int availableAP)
+        public void UpdateAmmo(int availableAP, int apCostPerShot = 1)
         {
+            int cost = Mathf.Max(1, apCostPerShot);
+            int shotsAvailable = availableAP / cost;
             if (_ammoText != null)
             {
-                _ammoText.text = $"SHOTS: <b>{availableAP}</b>  <color=#4DC4FF>[1 AP / SHOT]</color>";
+                _ammoText.text = $"SHOTS: <b>{shotsAvailable}</b>  <color=#4DC4FF>[{cost} AP / SHOT]</color>";
             }
         }
 

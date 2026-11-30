@@ -1129,6 +1129,7 @@ namespace Expedition33.EditorTools
             soBattle.FindProperty("_freeAimHUD").objectReferenceValue = freeAimComp;
             soBattle.FindProperty("_resultScreen").objectReferenceValue = rsComp;
             soBattle.FindProperty("_cheatPanel").objectReferenceValue = cpComp;
+            soBattle.FindProperty("_allowFreeAim").boolValue = true;
 
             var skillsProp = soBattle.FindProperty("_playerSkills");
             skillsProp.arraySize = 2;
@@ -1176,6 +1177,13 @@ namespace Expedition33.EditorTools
             {
                 overchargeMechanic = OverchargeMechanicSO.Create();
                 AssetDatabase.CreateAsset(overchargeMechanic, dataDir + "/Mechanic_Overcharge.asset");
+            }
+
+            var freeAimMechanic = AssetDatabase.LoadAssetAtPath<FreeAimMechanicSO>(dataDir + "/Mechanic_FreeAim.asset");
+            if (freeAimMechanic == null)
+            {
+                freeAimMechanic = FreeAimMechanicSO.Create();
+                AssetDatabase.CreateAsset(freeAimMechanic, dataDir + "/Mechanic_FreeAim.asset");
             }
 
             var skillCleave = AssetDatabase.LoadAssetAtPath<SkillDefinitionSO>(dataDir + "/Skill_OverchargeCleave.asset");

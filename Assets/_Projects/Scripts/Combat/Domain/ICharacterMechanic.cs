@@ -1,5 +1,13 @@
+using UnityEngine;
+
 namespace Expedition33.Combat
 {
+    public delegate void ApplyEnemyDamageDelegate(
+        float baseDamageMultiplier,
+        bool isCrit,
+        string actionLabel,
+        Vector3 hitPosition);
+
     /// <summary>
     /// Runtime services provided to character-specific combat mechanics at battle start.
     /// </summary>
@@ -10,19 +18,37 @@ namespace Expedition33.Combat
         public CombatAudioPlayer AudioPlayer { get; }
         public PictoLoadout PlayerLoadout { get; }
         public DebugCheatPanel CheatPanel { get; }
+        public ActionPointPool APPool { get; }
+        public CombatActorStats EnemyStats { get; }
+        public CombatCameraController CameraController { get; }
+        public FreeAimHUD FreeAimHUD { get; }
+        public ApplyEnemyDamageDelegate ApplyDamageToEnemy { get; }
+        public bool AllowFreeAim { get; }
 
         public CombatMechanicContext(
             CombatActorView playerView,
             CombatHUD hud,
             CombatAudioPlayer audioPlayer,
             PictoLoadout playerLoadout,
-            DebugCheatPanel cheatPanel)
+            DebugCheatPanel cheatPanel,
+            ActionPointPool apPool = null,
+            CombatActorStats enemyStats = null,
+            CombatCameraController cameraController = null,
+            FreeAimHUD freeAimHUD = null,
+            ApplyEnemyDamageDelegate applyDamageToEnemy = null,
+            bool allowFreeAim = true)
         {
             PlayerView = playerView;
             HUD = hud;
             AudioPlayer = audioPlayer;
             PlayerLoadout = playerLoadout;
             CheatPanel = cheatPanel;
+            APPool = apPool;
+            EnemyStats = enemyStats;
+            CameraController = cameraController;
+            FreeAimHUD = freeAimHUD;
+            ApplyDamageToEnemy = applyDamageToEnemy;
+            AllowFreeAim = allowFreeAim;
         }
     }
 

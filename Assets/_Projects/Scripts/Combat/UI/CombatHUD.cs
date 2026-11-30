@@ -56,6 +56,8 @@ namespace Expedition33.Combat
         private List<SkillDefinitionSO> _availableSkills;
         private readonly List<Image> _apPipImages = new();
         private bool _isGradientReady;
+        private bool _isFreeAimEnabled;
+        private int _freeAimApCost = 1;
 
         private void Awake()
         {
@@ -100,6 +102,7 @@ namespace Expedition33.Combat
 
             CacheApPips();
             SetOverchargeVisible(false);
+            SetFreeAimVisible(false);
             SetCommandMenuVisible(false);
             ShowSkillMenu(false);
         }
@@ -140,6 +143,7 @@ namespace Expedition33.Combat
 
             _availableSkills = skills;
             PopulateSkillMenu();
+            RefreshFreeAimButtonInteractable();
         }
 
         public void SetupEnemyStatus(CombatActorStats stats)
@@ -200,6 +204,7 @@ namespace Expedition33.Combat
             }
 
             PopulateSkillMenu();
+            RefreshFreeAimButtonInteractable();
         }
 
         public void UpdateTimelinePreview(List<CombatActorStats> upcoming)
@@ -248,8 +253,8 @@ namespace Expedition33.Combat
 
             if (_freeAimButton != null)
             {
-                bool canAffordAim = _trackedApPool != null && _trackedApPool.CanSpend(1);
-                _freeAimButton.interactable = visible && canAffordAim;
+                bool canAffordAim = _trackedApPool != null && _trackedApPool.CanSpend(_freeAimApCost);
+                _freeAimButton.interactable = visible && _isFreeAimEnabled && canAffordAim;
             }
 
             if (_gradientButton != null)
@@ -317,6 +322,35 @@ namespace Expedition33.Combat
                     OnSkillSelected?.Invoke(capturedSkill);
                 });
             }
+        }
+
+        public void SetFreeAimVisible(bool visible, int apCost = 1)
+        {
+            _isFreeAimEnabled = visible;
+            _freeAimApCost = Mathf.Max(1, apCost);
+
+            if (_freeAimButton != null)
+            {
+                _freeAimButton.gameObject.SetActive(visible);
+
+                var label = _freeAimButton.GetComponentInChildren<TMP_Text>();
+                if (label != null)
+                {
+                    label.text = $"FREE AIM  <color=#00D0FF>[{_freeAimApCost} AP]</color>";
+                }
+            }
+
+            RefreshFreeAimButtonInteractable();
+        }
+
+        private void RefreshFreeAimButtonInteractable()
+        {
+            if (_freeAimButton == null)
+                return;
+
+            bool menuVisible = _commandMenuRoot != null && _commandMenuRoot.activeSelf;
+            bool canAffordAim = _trackedApPool != null && _trackedApPool.CanSpend(_freeAimApCost);
+            _freeAimButton.interactable = menuVisible && _isFreeAimEnabled && canAffordAim;
         }
 
         public void SetOverchargeVisible(bool visible)
