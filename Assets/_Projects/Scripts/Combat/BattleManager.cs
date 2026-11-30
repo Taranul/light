@@ -41,7 +41,7 @@ namespace Expedition33.Combat
         private ActionPointPool _apPool;
         private CombatActorStats _playerStats;
         private CombatActorStats _enemyStats;
-        private OverchargeMeter _playerOverchargeMeter;
+        private readonly List<ICharacterMechanic> _playerMechanics = new();
         private StanceController _playerStanceController;
         private StatusEffectController _playerStatusController;
         private StatusEffectController _enemyStatusController;
@@ -57,7 +57,7 @@ namespace Expedition33.Combat
         public CombatActorStats EnemyStats => _enemyStats;
         public ActionPointPool APPool => _apPool;
         public BattleStateMachine StateMachine => _stateMachine;
-        public OverchargeMeter PlayerOverchargeMeter => _playerOverchargeMeter;
+        public IReadOnlyList<ICharacterMechanic> PlayerMechanics => _playerMechanics;
         public StanceController PlayerStanceController => _playerStanceController;
         public StatusEffectController PlayerStatusController => _playerStatusController;
         public StatusEffectController EnemyStatusController => _enemyStatusController;
@@ -65,6 +65,16 @@ namespace Expedition33.Combat
         public PictoLoadout PlayerLoadout => _playerLoadout;
         public BattleResultScreen ResultScreen => _resultScreen;
         public DebugCheatPanel CheatPanel => _cheatPanel;
+
+        public T GetPlayerMechanic<T>() where T : class, ICharacterMechanic
+        {
+            foreach (var mechanic in _playerMechanics)
+            {
+                if (mechanic is T typed)
+                    return typed;
+            }
+            return null;
+        }
 
         private void Awake()
         {
@@ -129,15 +139,9 @@ namespace Expedition33.Combat
             _timeline.RegisterActor(_enemyStats);
 
             // Setup Milestone 5 Mechanics
-            _playerOverchargeMeter = new OverchargeMeter(maxCharges: 3);
             _playerStanceController = new StanceController(CombatStance.Balanced);
             _playerStatusController = new StatusEffectController();
             _enemyStatusController = new StatusEffectController();
-
-            _playerOverchargeMeter.OnOverchargeChanged += (cur, max) =>
-            {
-                _hud?.UpdatePlayerOvercharge(cur, max);
-            };
 
             _playerStanceController.OnStanceChanged += stance =>
             {
@@ -152,7 +156,7 @@ namespace Expedition33.Combat
             };
             _gradientMeter.OnGradientReady += () =>
             {
-                _audioPlayer?.PlayOverchargeSurge();
+                _audioPlayer?.PlayEnergySurge();
             };
 
             _playerLoadout = new PictoLoadout(maxLuminaPoints: 10);
@@ -172,16 +176,10 @@ namespace Expedition33.Combat
                     _playerLoadout.TryEquipLumina(l);
             }
 
-            int startOvercharge = _playerLoadout.GetStartingOvercharge();
-            if (startOvercharge > 0)
-            {
-                _playerOverchargeMeter.AddCharge(startOvercharge);
-            }
-
             // Register Cheat Panel
             if (_cheatPanel != null)
             {
-                _cheatPanel.Register(_apPool, _playerOverchargeMeter, _gradientMeter, _playerStats);
+                _cheatPanel.Register(_apPool, _gradientMeter, _playerStats);
             }
 
             // Connect Result Screen
@@ -201,14 +199,47 @@ namespace Expedition33.Combat
                 _hud.OnGradientSelected += HandlePlayerGradientSelected;
                 _hud.OnStanceToggleRequested += HandleStanceToggleRequested;
 
-                _hud.UpdatePlayerOvercharge(_playerOverchargeMeter.CurrentCharges, _playerOverchargeMeter.MaxCharges);
+                _hud.SetOverchargeVisible(false);
                 _hud.UpdatePlayerStance(_playerStanceController.CurrentStance);
                 _hud.UpdateGradient(_gradientMeter.CurrentCharge, _gradientMeter.MaxCharge);
             }
 
+            InitializePlayerMechanics();
+
             RefreshTimelineHUD();
 
             StartCoroutine(BattleRoutine());
+        }
+
+        private void InitializePlayerMechanics()
+        {
+            CleanupPlayerMechanics();
+
+            if (_playerData == null || _playerData.Mechanics == null)
+                return;
+
+            var context = new CombatMechanicContext(_playerView, _hud, _audioPlayer, _playerLoadout, _cheatPanel);
+            foreach (var mechanicAsset in _playerData.Mechanics)
+            {
+                if (mechanicAsset == null)
+                    continue;
+
+                ICharacterMechanic runtimeMechanic = mechanicAsset.CreateRuntimeMechanic();
+                if (runtimeMechanic == null)
+                    continue;
+
+                runtimeMechanic.Initialize(context);
+                _playerMechanics.Add(runtimeMechanic);
+            }
+        }
+
+        private void CleanupPlayerMechanics()
+        {
+            foreach (var mechanic in _playerMechanics)
+            {
+                mechanic?.Cleanup();
+            }
+            _playerMechanics.Clear();
         }
 
         private void CreateFallbackLoadout()
@@ -255,7 +286,7 @@ namespace Expedition33.Combat
         {
             _playerSkills = new List<SkillDefinitionSO>
             {
-                SkillDefinitionSO.CreateSkill("Overcharge Cleave", 3, 2.2f, "Heavy blow discharging Overcharge.", status: StatusEffectType.Burn, statusDuration: 2, consumesOvercharge: true),
+                SkillDefinitionSO.CreateSkill("Heavy Cleave", 3, 2.2f, "Heavy devastating blow with concentrated force.", status: StatusEffectType.Burn, statusDuration: 2, consumesOvercharge: false),
                 SkillDefinitionSO.CreateSkill("Swift Flurry", 2, 1.5f, "Quick dual-hit flurry inflicting Weaken.", status: StatusEffectType.Weaken, statusDuration: 2, consumesOvercharge: false)
             };
         }
@@ -575,9 +606,7 @@ namespace Expedition33.Combat
             {
                 multiplier = 1.5f;
                 isCrit = true;
-                _playerOverchargeMeter.AddCharge(1);
                 _audioPlayer?.PlayQTESuccess();
-                FloatingCombatText.Spawn(_playerView.transform.position + Vector3.up * 1.5f, "+1 OVERCHARGE", new Color(1f, 0.85f, 0.2f), 1.3f);
             }
             else if (qteResult == QTEOutcome.Good)
             {
@@ -586,6 +615,11 @@ namespace Expedition33.Combat
             else
             {
                 multiplier = 0.85f;
+            }
+
+            foreach (var mechanic in _playerMechanics)
+            {
+                mechanic.OnBasicAttackQTE(qteResult);
             }
 
             ApplyDamageToEnemy(multiplier, isCrit, "Strike", _enemyView.transform.position);
@@ -659,15 +693,9 @@ namespace Expedition33.Combat
 
             float extraMultiplier = 0f;
 
-            if (skill.ConsumesOvercharge)
+            foreach (var mechanic in _playerMechanics)
             {
-                int charges = _playerOverchargeMeter.ConsumeAllCharges();
-                if (charges > 0)
-                {
-                    extraMultiplier = charges * 0.35f;
-                    _audioPlayer?.PlayOverchargeSurge();
-                    FloatingCombatText.Spawn(_playerView.transform.position + Vector3.up * 1.5f, $"OVERCHARGE x{charges}!", Color.cyan, 1.4f);
-                }
+                mechanic.ModifySkillMultiplier(skill, ref extraMultiplier);
             }
 
             float finalMultiplier = (skill.DamageMultiplier + extraMultiplier) * bonusMultiplier;
@@ -833,7 +861,7 @@ namespace Expedition33.Combat
             if (_gradientMeter == null || !_gradientMeter.ConsumeForSuperAttack())
                 yield break;
 
-            _audioPlayer?.PlayOverchargeSurge();
+            _audioPlayer?.PlayEnergySurge();
 
             // 1. Camera zoom/cinematic blend
             bool camReady = false;
@@ -1061,12 +1089,16 @@ namespace Expedition33.Combat
         private IEnumerator ResolveDefenseOutcome(DefenseOutcome outcome, HitWindowDefinition strike, bool defenseAnimPlayed)
         {
             int gradDefBonus = _playerLoadout != null ? _playerLoadout.GetGradientOnDefenseBonus() : 0;
+            string defenseSuffix = string.Empty;
+            foreach (var mechanic in _playerMechanics)
+            {
+                mechanic.OnDefenseResolved(outcome, ref defenseSuffix);
+            }
 
             switch (outcome)
             {
                 case DefenseOutcome.ParrySuccess:
                     _apPool.Generate(2);
-                    _playerOverchargeMeter.AddCharge(1);
                     _gradientMeter?.AddCharge(25 + gradDefBonus);
                     _audioPlayer?.PlayAPGain();
                     _audioPlayer?.PlayParrySuccess();
@@ -1075,7 +1107,7 @@ namespace Expedition33.Combat
 
                     FloatingCombatText.Spawn(
                         _playerView.transform.position,
-                        "PERFECT PARRY! (+2 AP, +1 OVERCHARGE)",
+                        $"PERFECT PARRY! (+2 AP{defenseSuffix})",
                         Color.green,
                         1.4f
                     );
@@ -1165,6 +1197,8 @@ namespace Expedition33.Combat
 
         private void OnDestroy()
         {
+            CleanupPlayerMechanics();
+
             if (_hud != null)
             {
                 _hud.OnAttackSelected -= HandlePlayerAttackSelected;

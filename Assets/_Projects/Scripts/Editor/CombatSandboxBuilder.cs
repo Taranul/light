@@ -1034,21 +1034,9 @@ namespace Expedition33.EditorTools
 
             cheatPanelGo.SetActive(false);
 
-            // Create Skills, Attack Patterns, Pictos, Luminas
+            // Create Mechanics, Skills, Attack Patterns, Pictos, Luminas
             string dataDir = "Assets/_Projects/Data/Combat";
-            var skillCleave = AssetDatabase.LoadAssetAtPath<SkillDefinitionSO>(dataDir + "/Skill_OverchargeCleave.asset");
-            if (skillCleave == null)
-            {
-                skillCleave = SkillDefinitionSO.CreateSkill("Overcharge Cleave", 3, 2.2f, "Heavy blow discharging Overcharge.", status: StatusEffectType.Burn, statusDuration: 2, consumesOvercharge: true);
-                AssetDatabase.CreateAsset(skillCleave, dataDir + "/Skill_OverchargeCleave.asset");
-            }
-
-            var skillFlurry = AssetDatabase.LoadAssetAtPath<SkillDefinitionSO>(dataDir + "/Skill_SwiftFlurry.asset");
-            if (skillFlurry == null)
-            {
-                skillFlurry = SkillDefinitionSO.CreateSkill("Swift Flurry", 2, 1.5f, "Quick dual-hit flurry inflicting Weaken.", status: StatusEffectType.Weaken, statusDuration: 2, consumesOvercharge: false);
-                AssetDatabase.CreateAsset(skillFlurry, dataDir + "/Skill_SwiftFlurry.asset");
-            }
+            EnsurePlayerSkillAndMechanicAssets(out _, out var skillHeavyCleave, out var skillFlurry);
 
             var patternStandard = AssetDatabase.LoadAssetAtPath<EnemyAttackPatternSO>(dataDir + "/Attack_StalkerClaw.asset");
             if (patternStandard == null)
@@ -1144,7 +1132,7 @@ namespace Expedition33.EditorTools
 
             var skillsProp = soBattle.FindProperty("_playerSkills");
             skillsProp.arraySize = 2;
-            skillsProp.GetArrayElementAtIndex(0).objectReferenceValue = skillCleave;
+            skillsProp.GetArrayElementAtIndex(0).objectReferenceValue = skillHeavyCleave;
             skillsProp.GetArrayElementAtIndex(1).objectReferenceValue = skillFlurry;
 
             var patternsProp = soBattle.FindProperty("_enemyAttackPatterns");
@@ -1167,6 +1155,49 @@ namespace Expedition33.EditorTools
             // Save Scene
             EditorSceneManager.SaveScene(newScene, "Assets/_Projects/Scenes/CombatSandbox.unity");
             Debug.Log("[CombatSandboxBuilder] Scene rebuilt with Milestone 6 Pictos, Luminas, Gradient Art, Result Screen & Cheat Panel!");
+        }
+
+        public static void EnsureOverchargeAndGenericSkillAssets()
+        {
+            EnsurePlayerSkillAndMechanicAssets(out _, out _, out _);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+        }
+
+        private static void EnsurePlayerSkillAndMechanicAssets(
+            out OverchargeMechanicSO overchargeMechanic,
+            out SkillDefinitionSO skillHeavyCleave,
+            out SkillDefinitionSO skillFlurry)
+        {
+            const string dataDir = "Assets/_Projects/Data/Combat";
+
+            overchargeMechanic = AssetDatabase.LoadAssetAtPath<OverchargeMechanicSO>(dataDir + "/Mechanic_Overcharge.asset");
+            if (overchargeMechanic == null)
+            {
+                overchargeMechanic = OverchargeMechanicSO.Create();
+                AssetDatabase.CreateAsset(overchargeMechanic, dataDir + "/Mechanic_Overcharge.asset");
+            }
+
+            var skillCleave = AssetDatabase.LoadAssetAtPath<SkillDefinitionSO>(dataDir + "/Skill_OverchargeCleave.asset");
+            if (skillCleave == null)
+            {
+                skillCleave = SkillDefinitionSO.CreateSkill("Overcharge Cleave", 3, 2.2f, "Heavy blow discharging Overcharge.", status: StatusEffectType.Burn, statusDuration: 2, consumesOvercharge: true);
+                AssetDatabase.CreateAsset(skillCleave, dataDir + "/Skill_OverchargeCleave.asset");
+            }
+
+            skillHeavyCleave = AssetDatabase.LoadAssetAtPath<SkillDefinitionSO>(dataDir + "/Skill_HeavyCleave.asset");
+            if (skillHeavyCleave == null)
+            {
+                skillHeavyCleave = SkillDefinitionSO.CreateSkill("Heavy Cleave", 3, 2.2f, "Heavy devastating blow with concentrated force.", status: StatusEffectType.Burn, statusDuration: 2, consumesOvercharge: false);
+                AssetDatabase.CreateAsset(skillHeavyCleave, dataDir + "/Skill_HeavyCleave.asset");
+            }
+
+            skillFlurry = AssetDatabase.LoadAssetAtPath<SkillDefinitionSO>(dataDir + "/Skill_SwiftFlurry.asset");
+            if (skillFlurry == null)
+            {
+                skillFlurry = SkillDefinitionSO.CreateSkill("Swift Flurry", 2, 1.5f, "Quick dual-hit flurry inflicting Weaken.", status: StatusEffectType.Weaken, statusDuration: 2, consumesOvercharge: false);
+                AssetDatabase.CreateAsset(skillFlurry, dataDir + "/Skill_SwiftFlurry.asset");
+            }
         }
 
         private static Transform FindChildRecursive(Transform parent, string partialName)

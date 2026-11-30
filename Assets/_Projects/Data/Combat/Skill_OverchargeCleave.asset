@@ -22,3 +22,6 @@ MonoBehaviour:
     _perfectHalfWindow: 0.08
     _goodHalfWindow: 0.16
   _hitCount: 1
+  _inflictedStatus: 0
+  _statusDuration: 0
+  _consumesOvercharge: 1

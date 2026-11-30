@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Expedition33.Combat
@@ -13,6 +14,7 @@ namespace Expedition33.Combat
         [SerializeField] private bool _isPlayer;
         [SerializeField] private Color _tintColor = Color.white;
         [SerializeField] private Sprite _portraitIcon;
+        [SerializeField] private List<CharacterMechanicSO> _mechanics = new();
 
         public string ActorName => _actorName;
         public int MaxHealth => _maxHealth;
@@ -22,6 +24,7 @@ namespace Expedition33.Combat
         public bool IsPlayer => _isPlayer;
         public Color TintColor => _tintColor;
         public Sprite PortraitIcon => _portraitIcon;
+        public IReadOnlyList<CharacterMechanicSO> Mechanics => _mechanics;
 
         public CombatActorStats CreateStats()
         {

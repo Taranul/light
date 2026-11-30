@@ -48,7 +48,10 @@ namespace Expedition33.Combat
                 _fillAPButton.onClick.AddListener(CheatFillAP);
 
             if (_fillOverchargeButton != null)
+            {
                 _fillOverchargeButton.onClick.AddListener(CheatFillOvercharge);
+                _fillOverchargeButton.gameObject.SetActive(false);
+            }
 
             if (_fillGradientButton != null)
                 _fillGradientButton.onClick.AddListener(CheatFillGradient);
@@ -75,14 +78,24 @@ namespace Expedition33.Combat
         /// <summary>Register required combat systems from BattleManager.</summary>
         public void Register(
             ActionPointPool apPool,
-            OverchargeMeter overchargeMeter,
             GradientMeter gradientMeter,
-            CombatActorStats playerStats)
+            CombatActorStats playerStats,
+            OverchargeMeter overchargeMeter = null)
         {
             _apPool = apPool;
-            _overchargeMeter = overchargeMeter;
             _gradientMeter = gradientMeter;
             _playerStats = playerStats;
+            RegisterOverchargeMeter(overchargeMeter);
+        }
+
+        /// <summary>Register an optional OverchargeMeter for heroes that use Overcharge.</summary>
+        public void RegisterOverchargeMeter(OverchargeMeter overchargeMeter)
+        {
+            _overchargeMeter = overchargeMeter;
+            if (_fillOverchargeButton != null)
+            {
+                _fillOverchargeButton.gameObject.SetActive(_overchargeMeter != null);
+            }
         }
 
         private void SetVisible(bool visible)

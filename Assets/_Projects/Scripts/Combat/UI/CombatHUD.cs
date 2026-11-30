@@ -99,6 +99,7 @@ namespace Expedition33.Combat
             }
 
             CacheApPips();
+            SetOverchargeVisible(false);
             SetCommandMenuVisible(false);
             ShowSkillMenu(false);
         }
@@ -315,6 +316,14 @@ namespace Expedition33.Combat
                     ShowSkillMenu(false);
                     OnSkillSelected?.Invoke(capturedSkill);
                 });
+            }
+        }
+
+        public void SetOverchargeVisible(bool visible)
+        {
+            if (_playerOverchargeText != null)
+            {
+                _playerOverchargeText.gameObject.SetActive(visible);
             }
         }
 

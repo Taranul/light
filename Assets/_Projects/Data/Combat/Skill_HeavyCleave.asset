@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00846067632f3ef4fb2e05fd60540ec4, type: 3}
+  m_Name: Skill_HeavyCleave
+  m_EditorClassIdentifier: Expedition33.Combat::Expedition33.Combat.SkillDefinitionSO
+  _skillName: Heavy Cleave
+  _apCost: 3
+  _damageMultiplier: 2.2
+  _description: Heavy devastating blow with concentrated force.
+  _qteConfig:
+    _duration: 0.85
+    _sweetSpotTime: 0.58
+    _perfectHalfWindow: 0.08
+    _goodHalfWindow: 0.16
+  _hitCount: 1
+  _inflictedStatus: 1
+  _statusDuration: 2
+  _consumesOvercharge: 0

@@ -13,9 +13,10 @@ MonoBehaviour:
   m_Name: Enemy_Stalker
   m_EditorClassIdentifier: Expedition33.Combat::Expedition33.Combat.CombatActorDataSO
   _actorName: Expedition Stalker
-  _maxHealth: 90
+  _maxHealth: 900
   _attackPower: 18
   _defense: 4
   _agility: 9
   _isPlayer: 0
   _tintColor: {r: 1, g: 0.55, b: 0.55, a: 1}
+  _portraitIcon: {fileID: 0}

@@ -99,9 +99,14 @@ namespace Expedition33.Combat
             PlayClip(_weakPointClip, 1.0f);
         }
 
-        public void PlayOverchargeSurge()
+        public void PlayEnergySurge()
         {
             PlayClip(_overchargeSurgeClip, 0.9f);
+        }
+
+        public void PlayOverchargeSurge()
+        {
+            PlayEnergySurge();
         }
 
         public void PlayStanceSwitch()

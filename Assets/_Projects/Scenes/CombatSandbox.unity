@@ -6411,7 +6411,7 @@ MonoBehaviour:
   _resultScreen: {fileID: 210861806}
   _cheatPanel: {fileID: 106781523}
   _playerSkills:
-  - {fileID: 11400000, guid: 1e7f5f6fc83e50e42a4911a4816bc725, type: 2}
+  - {fileID: 11400000, guid: aaa29655fe064278897d963f3d82143d, type: 2}
   - {fileID: 11400000, guid: dfb1ecc41fd642740a2684dc38e84d5a, type: 2}
   _enemyAttackPatterns:
   - {fileID: 11400000, guid: 26e0e76c7b993c84e8a59cea207133c3, type: 2}
