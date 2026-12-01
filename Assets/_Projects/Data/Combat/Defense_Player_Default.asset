@@ -1,0 +1,117 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b2000000000000000000000000000003, type: 3}
+  m_Name: Defense_Player_Default
+  m_EditorClassIdentifier: Expedition33.Combat::Expedition33.Combat.DefenseTimingConfigSO
+  _dodge:
+    _clip: {fileID: 0}
+    _startupSeconds: 0.02
+    _activeDurationSeconds: 0.3
+    _recoverySeconds: 0.24
+    _crossFadeDuration: 0.05
+    _clipSpeed: 1.15
+    _clipStartNormalized: 0
+    _stepDistance: 0.45
+  _parry:
+    _clip: {fileID: 0}
+    _startupSeconds: 0.01
+    _activeDurationSeconds: 0.18
+    _recoverySeconds: 0.32
+    _crossFadeDuration: 0.04
+    _clipSpeed: 1.25
+    _clipStartNormalized: 0
+    _stepDistance: 0
+  _jump:
+    _clip: {fileID: 0}
+    _startupSeconds: 0.03
+    _activeDurationSeconds: 0.34
+    _recoverySeconds: 0.22
+    _crossFadeDuration: 0.05
+    _clipSpeed: 1.2
+    _clipStartNormalized: 0.25
+    _stepDistance: 0
+  _parryDeflectClip: {fileID: 0}
+  _counterAttackConfig:
+    _clip: {fileID: 0}
+    _fallbackDuration: 0.9
+    _speedScale: 1.5
+    _playbackSpeedCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    _startNormalizedTime: 0.15
+    _endNormalizedTime: 1
+    _crossFadeDuration: 0.06
+    _useApproach: 1
+    _approachDuration: 0.18
+    _stopDistance: 1.55
+    _lungeDistance: 0.25
+    _lungeCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    _returnDuration: 0.3
+    _strikes:
+    - _telegraphCueNormalized: 0.2
+      _activeStartNormalized: 0.4
+      _impactNormalized: 0.45
+      _activeEndNormalized: 0.55
+      _damage: 0
+      _damageFraction: 1
+      _telegraphType: 0
+      _hitLabel: Counter
+      _parryHalfWindow: 0.08
+      _dodgeHalfWindow: 0.16
+      _jumpHalfWindow: 0.18
+      _telegraphColor: {r: 0.4, g: 1, b: 0.5, a: 1}
+      _useCriticalHitStop: 1
+      _cameraShakeMultiplier: 1.4

@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b2000000000000000000000000000001, type: 3}
+  m_Name: CombatAnimationSchema
+  m_EditorClassIdentifier: Expedition33.Combat::Expedition33.Combat.CombatAnimationSchemaSO
+  _baseController: {fileID: 9100000, guid: b6b3c7dec5c318141b8a966647398bbd, type: 2}
+  _idleBaseClip: {fileID: -203655887218126122, guid: 2df901aaceb443a4e91a2626dab4a20f, type: 3}
+  _moveForwardBaseClip: {fileID: 7400000, guid: a1000000000000000000000000000001, type: 2}
+  _moveBackwardBaseClip: {fileID: 7400000, guid: a1000000000000000000000000000002, type: 2}
+  _attackABaseClip: {fileID: -203655887218126122, guid: ac6b9f07169dc4a4494ed027b3b7a16e, type: 3}
+  _attackBBaseClip: {fileID: 7400000, guid: a1000000000000000000000000000003, type: 2}
+  _dodgeBaseClip: {fileID: -203655887218126122, guid: 9f246370061159e49965f59ae31ea585, type: 3}
+  _jumpBaseClip: {fileID: -203655887218126122, guid: 67096fb74f54a2b42adfb608fcac481e, type: 3}
+  _parryStartupBaseClip: {fileID: 7400000, guid: a1000000000000000000000000000004, type: 2}
+  _parryDeflectBaseClip: {fileID: 7400000, guid: a1000000000000000000000000000005, type: 2}
+  _hitReactLightBaseClip: {fileID: -203655887218126122, guid: 2e2e0ab5fb605db43af026d88159ffce, type: 3}
+  _hitReactHeavyBaseClip: {fileID: 7400000, guid: a1000000000000000000000000000006, type: 2}
+  _freeAimIdleBaseClip: {fileID: 7400000, guid: a1000000000000000000000000000007, type: 2}
+  _freeAimFireBaseClip: {fileID: 7400000, guid: a1000000000000000000000000000008, type: 2}
+  _deathBaseClip: {fileID: -203655887218126122, guid: 29a1d60e4b1971c44934fff4cb126f16, type: 3}

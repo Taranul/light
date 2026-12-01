@@ -80,7 +80,8 @@ namespace Expedition33.Combat
             CombatActorStats enemyStats = _context.EnemyStats;
             CombatAudioPlayer audioPlayer = _context.AudioPlayer;
 
-            // 1. Blend Camera to over-the-shoulder
+            // 1. Enter Free Aim stance & blend camera over-the-shoulder
+            _context.PlayerView?.PlayFreeAimIdle();
             bool camReady = false;
             if (cameraController != null)
             {
@@ -115,6 +116,7 @@ namespace Expedition33.Combat
 
                 apPool.TrySpend(_apCostPerShot);
                 freeAimHUD?.UpdateAmmo(apPool.CurrentAP, _apCostPerShot);
+                _context.PlayerView?.PlayFreeAimFire();
                 audioPlayer?.PlayGunshot();
 
                 Ray ray = activeCam.ScreenPointToRay(screenPos);
@@ -198,6 +200,7 @@ namespace Expedition33.Combat
 
             UnsubscribeFreeAimHud();
             freeAimHUD?.Hide();
+            _context.PlayerView?.PlayIdle();
 
             if (enemyStats != null && enemyStats.IsDefeated && cameraController != null)
             {

@@ -137,15 +137,25 @@ namespace Expedition33.Combat
                 CreateFallbackPatterns();
             }
 
-            // Setup views
+            // Setup views with per-actor animation sets and defense configs
             Color playerTint = _playerData != null ? _playerData.TintColor : new Color(0.85f, 0.95f, 1f);
             Color enemyTint = _enemyData != null ? _enemyData.TintColor : new Color(1f, 0.55f, 0.55f);
 
-            _playerView.Initialize(_playerStats, playerTint);
-            _enemyView.Initialize(_enemyStats, enemyTint);
+            _playerView.Initialize(
+                _playerStats,
+                playerTint,
+                _playerData != null ? _playerData.AnimationSet : null,
+                _playerData != null ? _playerData.DefenseTimingConfig : null
+            );
+            _enemyView.Initialize(
+                _enemyStats,
+                enemyTint,
+                _enemyData != null ? _enemyData.AnimationSet : null
+            );
 
             _playerView.PlayIdle();
             _enemyView.PlayIdle();
+            _timingVisualizer?.Hide();
 
             // Register into timeline
             _timeline.RegisterActor(_playerStats);
@@ -435,7 +445,7 @@ namespace Expedition33.Combat
             int gradHitBonus = _playerLoadout != null ? _playerLoadout.GetGradientOnHitBonus() : 0;
             _gradientMeter?.AddCharge(12 + gradHitBonus);
 
-            _enemyView.PlayHitReact();
+            _enemyView.PlayHitReact(isCrit);
             _enemyView.FlashColor(isCrit ? Color.yellow : Color.red, 0.25f);
             _audioPlayer?.PlayHit();
             _gameFeel?.TriggerHitStop(isCrit);
@@ -592,79 +602,47 @@ namespace Expedition33.Combat
             _apPool.Generate(1);
             _audioPlayer?.PlayAPGain();
 
-            _cameraController?.BlendToPlayerAction(0.35f);
-
-            bool arrived = false;
-            _playerView.AnimateApproach(_enemyView.HomePosition, 0.42f, () => arrived = true);
-            while (!arrived)
-                yield return null;
-
-            _playerView.PlayAttack(speed: 1.35f);
-
-            yield return new WaitForSeconds(0.78f);
-
-            ApplyDamageToEnemy(1f, false, "Strike", _enemyView.transform.position);
-
-            yield return new WaitForSeconds(0.4f);
-
-            if (!_enemyStats.IsDefeated)
+            AttackActionConfig config = ResolvePlayerBasicAttackConfig();
+            yield return ExecutePlayerAttackRoutine(config, (strike, _) =>
             {
-                _enemyView.PlayIdle();
-            }
-
-            _cameraController?.BlendToPlayerTurn(0.4f, null, triggerTurnPunch: false);
-
-            bool returned = false;
-            _playerView.AnimateReturn(0.4f, () => returned = true);
-            while (!returned)
-                yield return null;
+                ApplyDamageToEnemy(1f, false, "Strike", _enemyView.transform.position);
+            });
         }
 
         private IEnumerator ExecutePlayerSkill(SkillDefinitionSO skill)
         {
             _apPool.TrySpend(skill.APCost);
 
-            _cameraController?.BlendToPlayerAction(0.35f);
-
-            bool arrived = false;
-            _playerView.AnimateApproach(_enemyView.HomePosition, 0.38f, () => arrived = true);
-            while (!arrived)
-                yield return null;
-
-            _playerView.PlayAttack(speed: 1.25f);
-
-            yield return new WaitForSeconds(0.84f);
+            AttackActionConfig config = skill.ResolveActionConfig();
+            int strikeCount = config.HasConfiguredStrikes ? config.Strikes.Length : 1;
 
             float extraMultiplier = 0f;
-
             foreach (var mechanic in _playerMechanics)
             {
                 mechanic.ModifySkillMultiplier(skill, ref extraMultiplier);
             }
 
-            float finalMultiplier = skill.DamageMultiplier + extraMultiplier;
+            float totalMultiplier = skill.DamageMultiplier + extraMultiplier;
 
-            ApplyDamageToEnemy(finalMultiplier, false, skill.SkillName, _enemyView.transform.position);
-
-            if (skill.InflictedStatus != StatusEffectType.None && !_enemyStats.IsDefeated)
+            yield return ExecutePlayerAttackRoutine(config, (strike, strikeIndex) =>
             {
-                _enemyStatusController.ApplyStatus(skill.InflictedStatus, skill.StatusDuration, potency: 10);
-                _hud?.UpdateEnemyStatuses(_enemyStatusController.ActiveEffects);
-            }
+                if (_enemyStats.IsDefeated)
+                    return;
 
-            yield return new WaitForSeconds(0.45f);
+                float fraction = strike != null && strike.DamageFraction > 0f
+                    ? strike.DamageFraction
+                    : 1f / Mathf.Max(1, strikeCount);
+                float strikeMult = totalMultiplier * fraction;
+                bool isFinalStrike = strikeIndex >= strikeCount - 1;
 
-            if (!_enemyStats.IsDefeated)
-            {
-                _enemyView.PlayIdle();
-            }
+                ApplyDamageToEnemy(strikeMult, false, skill.SkillName, _enemyView.transform.position);
 
-            _cameraController?.BlendToPlayerTurn(0.38f, null, triggerTurnPunch: false);
-
-            bool returned = false;
-            _playerView.AnimateReturn(0.38f, () => returned = true);
-            while (!returned)
-                yield return null;
+                if (isFinalStrike && skill.InflictedStatus != StatusEffectType.None && !_enemyStats.IsDefeated)
+                {
+                    _enemyStatusController.ApplyStatus(skill.InflictedStatus, skill.StatusDuration, potency: 10);
+                    _hud?.UpdateEnemyStatuses(_enemyStatusController.ActiveEffects);
+                }
+            });
         }
 
         private IEnumerator ExecutePlayerFreeAim()
@@ -683,7 +661,6 @@ namespace Expedition33.Combat
 
             _audioPlayer?.PlayEnergySurge();
 
-            // 1. Camera zoom/cinematic blend
             bool camReady = false;
             if (_cameraController != null)
             {
@@ -695,65 +672,150 @@ namespace Expedition33.Combat
             }
             while (!camReady) yield return null;
 
-            yield return new WaitForSeconds(0.2f);
+            yield return new WaitForSeconds(0.15f);
 
-            // 2. High-speed approach
-            _cameraController?.BlendToPlayerAction(0.28f);
-            bool arrived = false;
-            _playerView.AnimateApproach(_enemyView.HomePosition, 0.28f, () => arrived = true);
-            while (!arrived) yield return null;
+            AttackActionConfig config = ResolvePlayerGradientAttackConfig();
+            int strikeCount = config.HasConfiguredStrikes ? config.Strikes.Length : 1;
 
-            // 3. Multi-hit cinematic sequence
-            _playerView.PlayAttack(speed: 1.8f, fixedTimeOffset: 0.25f);
-            yield return new WaitForSeconds(0.42f);
+            yield return ExecutePlayerAttackRoutine(config, (strike, strikeIndex) =>
+            {
+                if (_enemyStats.IsDefeated)
+                    return;
 
-            _audioPlayer?.PlayHit();
-            _gameFeel?.TriggerHitStop(false);
-            _gameFeel?.TriggerCameraShake(1.5f);
-            _enemyView.PlayHitReact();
-            _enemyView.FlashColor(Color.yellow, 0.2f);
-            FloatingCombatText.Spawn(_enemyView.transform.position + Vector3.up * 1.2f, "LUMIERE...", Color.yellow, 0.8f);
+                bool isFinalStrike = strikeIndex >= strikeCount - 1;
+                if (!isFinalStrike)
+                {
+                    _audioPlayer?.PlayHit();
+                    _gameFeel?.TriggerHitStop(false);
+                    _gameFeel?.TriggerCameraShake(1.5f);
+                    _enemyView.PlayHitReact(false);
+                    _enemyView.FlashColor(Color.yellow, 0.2f);
+                    FloatingCombatText.Spawn(_enemyView.transform.position + Vector3.up * 1.2f, "LUMIERE...", Color.yellow, 0.8f);
+                }
+                else
+                {
+                    _audioPlayer?.PlayWeakPointHit();
+                    ApplyDamageToEnemy(3.6f, true, "Lumiere Eclipse", _enemyView.transform.position);
+                }
+            }, restoreCameraOnReturn: true);
+        }
 
-            yield return new WaitForSeconds(0.12f);
+        private IEnumerator ExecutePlayerAttackRoutine(
+            AttackActionConfig config,
+            Action<StrikePhaseData, int> onStrikeImpact,
+            bool restoreCameraOnReturn = false)
+        {
+            _cameraController?.BlendToPlayerAction(0.32f);
 
-            // Finisher explosion
-            _playerView.PlayAttack(speed: 1.5f, fixedTimeOffset: 0.20f);
-            yield return new WaitForSeconds(0.52f);
+            if (config.UseApproach && config.ApproachDuration > 0f)
+            {
+                bool arrived = false;
+                _playerView.AnimateApproach(_enemyView.HomePosition, config.ApproachDuration, () => arrived = true, config.StopDistance);
+                while (!arrived)
+                    yield return null;
+            }
 
-            _audioPlayer?.PlayWeakPointHit();
+            _playerView.LocomotionDriver?.CaptureAttackAnchor();
 
-            // Massive damage (ApplyDamageToEnemy handles hit react, flash, hitstop, and shake)
-            float gradientDmgMult = 3.6f;
-            ApplyDamageToEnemy(gradientDmgMult, true, "Lumiere Eclipse", _enemyView.transform.position);
+            bool attackDone = false;
+            int impactIndex = 0;
 
-            yield return new WaitForSeconds(0.6f);
+            _playerView.AnimationDriver.PlayAttack(
+                config,
+                externalSpeedMultiplier: 1f,
+                onTelegraphCue: null,
+                onStrikeStart: null,
+                onStrikeImpact: strike =>
+                {
+                    onStrikeImpact?.Invoke(strike, impactIndex);
+                    impactIndex++;
+                },
+                onStrikeEnd: null,
+                onNormalizedProgress: progress =>
+                {
+                    float curveVal = config.LungeCurve != null ? config.LungeCurve.Evaluate(progress) : progress;
+                    _playerView.LocomotionDriver?.ApplyAttackLunge(_enemyView.HomePosition, config.LungeDistance, curveVal, config.StopDistance);
+                },
+                onComplete: () => attackDone = true
+            );
+
+            while (!attackDone)
+                yield return null;
 
             if (!_enemyStats.IsDefeated)
             {
                 _enemyView.PlayIdle();
             }
 
-            // 4. Return to home pos while keeping camera behind player
-            bool returned = false;
-            _playerView.AnimateReturn(0.35f, () => returned = true);
-
-            bool camReturned = _cameraController == null;
-            if (_cameraController != null)
+            bool returned = !config.UseApproach || config.ReturnDuration <= 0f;
+            if (!returned)
             {
+                _playerView.AnimateReturn(config.ReturnDuration, () => returned = true);
+            }
+
+            bool camReturned = true;
+            if (restoreCameraOnReturn && _cameraController != null)
+            {
+                camReturned = false;
                 if (_enemyStats.IsDefeated)
                     _cameraController.BlendToDefault(0.35f, () => camReturned = true);
                 else
                     _cameraController.BlendToPlayerTurn(0.35f, () => camReturned = true, triggerTurnPunch: false);
             }
+            else
+            {
+                _cameraController?.BlendToPlayerTurn(0.38f, null, triggerTurnPunch: false);
+            }
 
-            while (!returned || !camReturned) yield return null;
+            while (!returned || !camReturned)
+                yield return null;
+        }
+
+        private AttackActionConfig ResolvePlayerBasicAttackConfig()
+        {
+            if (_playerData != null && _playerData.BasicAttackConfig != null && _playerData.BasicAttackConfig.HasConfiguredStrikes)
+                return _playerData.BasicAttackConfig;
+
+            return AttackActionConfig.CreateDefault(
+                clip: null,
+                fallbackDuration: 1.15f,
+                speedScale: 1.35f,
+                impactNormalized: 0.56f,
+                telegraphType: AttackTelegraphType.Standard,
+                damage: 20,
+                approachDuration: 0.40f,
+                stopDistance: 1.65f,
+                lungeDistance: 0.25f
+            );
+        }
+
+        private AttackActionConfig ResolvePlayerGradientAttackConfig()
+        {
+            if (_playerData != null && _playerData.GradientAttackConfig != null && _playerData.GradientAttackConfig.HasConfiguredStrikes)
+                return _playerData.GradientAttackConfig;
+
+            var strikes = new[]
+            {
+                new StrikePhaseData(0.22f, 0.32f, 0.38f, 0.44f, 0, AttackTelegraphType.Standard, 0f, "Lumiere", false, 1.5f),
+                new StrikePhaseData(0.50f, 0.62f, 0.68f, 0.78f, 0, AttackTelegraphType.Standard, 1f, "Lumiere Eclipse", true, 1.8f)
+            };
+
+            return AttackActionConfig.CreateMultiStrike(
+                clip: null,
+                fallbackDuration: 1.3f,
+                speedScale: 1.55f,
+                strikes: strikes,
+                startNormalized: 0.15f,
+                approachDuration: 0.28f,
+                stopDistance: 1.60f,
+                lungeDistance: 0.35f
+            );
         }
 
         private IEnumerator EnemyTurnRoutine()
         {
             _stateMachine.ChangeState(BattleState.EnemyTurn);
 
-            // Process enemy turn start status effects (e.g. burn dot)
             _enemyStatusController.ProcessTurnStart(_enemyStats);
             _hud?.UpdateEnemyStatuses(_enemyStatusController.ActiveEffects);
 
@@ -765,7 +827,7 @@ namespace Expedition33.Combat
             EnemyAttackPatternSO pattern = _enemyAttackPatterns[_enemyTurnCounter % _enemyAttackPatterns.Length];
             _enemyTurnCounter++;
 
-            yield return new WaitForSeconds(0.6f);
+            yield return new WaitForSeconds(0.55f);
 
             _stateMachine.ChangeState(BattleState.ActionExecuting);
             yield return ExecuteEnemyAttackPatternWithActiveDefense(pattern);
@@ -775,124 +837,215 @@ namespace Expedition33.Combat
         {
             _cameraController?.BlendToEnemyAttack(0.36f);
 
-            bool arrived = false;
-            _enemyView.AnimateApproach(_playerView.HomePosition, 0.42f, () => arrived = true);
-            while (!arrived)
-                yield return null;
-
-            foreach (HitWindowDefinition strike in pattern.Strikes)
+            AttackActionConfig config = pattern.ResolveActionConfig();
+            if (config.UseApproach && config.ApproachDuration > 0f)
             {
-                if (_playerStats.IsDefeated)
-                    break;
+                bool arrived = false;
+                _enemyView.AnimateApproach(_playerView.HomePosition, config.ApproachDuration, () => arrived = true, config.StopDistance);
+                while (!arrived)
+                    yield return null;
+            }
 
-                float hitTime = Mathf.Max(0.15f, strike.HitTimeOffset);
+            _enemyView.LocomotionDriver?.CaptureAttackAnchor();
+            _playerView.DefenseTracker?.BeginAttackSequence();
 
-                float stanceParryWindowMult = _playerStanceController != null ? _playerStanceController.GetParryWindowMultiplier() : 1.0f;
-                float cheatParryMult = _cheatPanel != null ? _cheatPanel.GetDebugParryWindowMultiplier() : 1.0f;
-                float pictoParryExt = _playerLoadout != null ? _playerLoadout.GetParryWindowExtension() : 0f;
-                float parryWindowMult = stanceParryWindowMult * cheatParryMult * (1.0f + pictoParryExt);
+            float enemySpeedMult = _cheatPanel != null ? _cheatPanel.EnemyAttackSpeedMultiplier : 1f;
+            AttackTimelineSampler sampler = config.CreateSampler(enemySpeedMult);
+            StrikePhaseData[] strikes = config.Strikes ?? Array.Empty<StrikePhaseData>();
+            int strikeCount = strikes.Length;
 
-                float primaryHalfWindow = strike.TelegraphType == AttackTelegraphType.GroundSweep
+            float stanceParryWindowMult = _playerStanceController != null ? _playerStanceController.GetParryWindowMultiplier() : 1.0f;
+            float cheatParryMult = _cheatPanel != null ? _cheatPanel.GetDebugParryWindowMultiplier() : 1.0f;
+            float pictoParryExt = _playerLoadout != null ? _playerLoadout.GetParryWindowExtension() : 0f;
+            float parryWindowMult = stanceParryWindowMult * cheatParryMult * (1.0f + pictoParryExt);
+
+            bool attackDone = false;
+            bool interruptedByParryCounter = false;
+            int activeStrikeIndex = 0;
+            bool strikeWindowActive = false;
+            bool currentStrikeResolved = false;
+            float attackElapsed = 0f;
+            StrikeWindow activeStrikeWindow = default;
+            StrikePhaseData activeStrikeData = null;
+
+            bool ShouldShowDebugBar() => _timingVisualizer != null && _cheatPanel != null && _cheatPanel.ShowDebugTimingBar;
+
+            void ShowDebugBarForStrike(StrikePhaseData strike)
+            {
+                if (!ShouldShowDebugBar() || strike == null)
+                    return;
+
+                float cueSec = sampler.NormalizedToSeconds(strike.TelegraphCueNormalized);
+                float impactSec = sampler.NormalizedToSeconds(strike.ImpactNormalized);
+                float endSec = sampler.NormalizedToSeconds(strike.ActiveEndNormalized);
+                float windowSpan = Mathf.Max(0.25f, endSec - cueSec + 0.15f);
+
+                float hitNorm = Mathf.Clamp01((impactSec - cueSec) / windowSpan);
+                float primaryHalf = strike.TelegraphType == AttackTelegraphType.GroundSweep
                     ? strike.JumpHalfWindow
                     : strike.ParryHalfWindow * parryWindowMult;
-                float maxHalfWindow = Mathf.Max(primaryHalfWindow, Mathf.Max(strike.DodgeHalfWindow, strike.JumpHalfWindow));
-
-                float totalStrikeDuration = hitTime + maxHalfWindow + 0.15f;
-                float hitNormalized = hitTime / totalStrikeDuration;
-                float parryHalfNormalized = primaryHalfWindow / totalStrikeDuration;
-                float dodgeHalfNormalized = strike.DodgeHalfWindow / totalStrikeDuration;
-
-                if (_timingVisualizer != null)
-                {
-                    _timingVisualizer.Show(
-                        pattern.AttackName,
-                        strike.TelegraphType,
-                        hitNormalized,
-                        parryHalfNormalized,
-                        dodgeHalfNormalized
-                    );
-                }
-
-                // Sync Surprise Uppercut's natural ~1.08s swing peak to hitTime
-                _enemyView.PlayAttack(speed: 1.08f / hitTime, fixedTimeOffset: 0f);
-                _audioPlayer?.PlayTelegraphWindup();
-
-                if (_inputBuffer != null)
-                {
-                    _inputBuffer.Clear();
-                    _inputBuffer.SetListening(true);
-                }
-
-                float elapsed = 0f;
-                float listenEnd = hitTime + maxHalfWindow;
-                DefenseActionType capturedAction = DefenseActionType.None;
-                float capturedTimestamp = -1f;
-                bool defenseAnimPlayed = false;
-
-                while (elapsed < listenEnd)
-                {
-                    elapsed += Time.deltaTime;
-                    float progress = Mathf.Clamp01(elapsed / totalStrikeDuration);
-
-                    if (_timingVisualizer != null)
-                    {
-                        _timingVisualizer.SetCursorProgress(progress);
-                    }
-
-                    if (_inputBuffer != null && capturedAction == DefenseActionType.None)
-                    {
-                        if (_inputBuffer.TryConsumeInput(Time.unscaledTime, out DefenseActionType action, out float inputTs))
-                        {
-                            float inputAge = Mathf.Max(0f, Time.unscaledTime - inputTs);
-                            capturedAction = action;
-                            capturedTimestamp = Mathf.Max(0f, elapsed - inputAge);
-
-                            if (action == DefenseActionType.Dodge && strike.TelegraphType != AttackTelegraphType.GroundSweep)
-                            {
-                                _playerView.PlayDodge();
-                                defenseAnimPlayed = true;
-                            }
-                            else if (action == DefenseActionType.Jump && strike.TelegraphType == AttackTelegraphType.GroundSweep)
-                            {
-                                _playerView.PlayJump(0.35f);
-                                defenseAnimPlayed = true;
-                            }
-                        }
-                    }
-
-                    if (capturedAction != DefenseActionType.None && elapsed >= hitTime)
-                    {
-                        break;
-                    }
-
-                    yield return null;
-                }
-
-                if (_inputBuffer != null)
-                {
-                    _inputBuffer.SetListening(false);
-                }
-
-                DefenseOutcome outcome = ActiveDefenseEvaluator.Evaluate(
-                    capturedAction,
-                    capturedTimestamp,
-                    hitTime,
-                    strike,
-                    parryWindowMult
+                _timingVisualizer.Show(
+                    pattern.AttackName,
+                    strike.TelegraphType,
+                    hitNorm,
+                    primaryHalf / windowSpan,
+                    strike.DodgeHalfWindow / windowSpan
                 );
+            }
 
-                if (_timingVisualizer != null)
+            void HandleResolvedDefense(DefenseOutcome outcome, StrikePhaseData strike, int strikeIdx)
+            {
+                currentStrikeResolved = true;
+                if (ShouldShowDebugBar())
                 {
                     _timingVisualizer.ShowResult(outcome);
                 }
 
-                yield return ResolveDefenseOutcome(outcome, strike, defenseAnimPlayed);
-                yield return new WaitForSeconds(0.4f);
+                if (outcome == DefenseOutcome.ParrySuccess)
+                {
+                    ApplyParrySuccessFeedback();
+                    bool isFinalStrike = strikeIdx >= strikeCount - 1;
+                    if (isFinalStrike)
+                    {
+                        interruptedByParryCounter = true;
+                        attackDone = true;
+                        _enemyView.AnimationDriver.CancelActiveAttack(invokeComplete: false);
+                        _enemyView.PlayHitReact(true);
+                    }
+                }
+                else if (outcome == DefenseOutcome.DodgeSuccess)
+                {
+                    ApplyDodgeSuccessFeedback();
+                }
+                else if (outcome == DefenseOutcome.JumpSuccess)
+                {
+                    ApplyJumpSuccessFeedback();
+                }
+                else
+                {
+                    ApplyPlayerHitTaken(strike);
+                }
             }
 
-            if (_timingVisualizer != null)
+            if (_inputBuffer != null)
             {
-                _timingVisualizer.Hide();
+                _inputBuffer.Clear();
+                _inputBuffer.SetListening(true);
+            }
+
+            _enemyView.AnimationDriver.PlayAttack(
+                config,
+                externalSpeedMultiplier: enemySpeedMult,
+                onTelegraphCue: strike =>
+                {
+                    activeStrikeData = strike;
+                    _enemyView.PlayTelegraph(strike, _audioPlayer);
+                    ShowDebugBarForStrike(strike);
+                },
+                onStrikeStart: strike =>
+                {
+                    activeStrikeData = strike;
+                    activeStrikeWindow = strike.ToStrikeWindow(sampler);
+                    strikeWindowActive = true;
+                    currentStrikeResolved = false;
+
+                    if (_playerView.DefenseTracker != null && _playerView.DefenseTracker.ActiveWindow.Action != DefenseActionType.None)
+                    {
+                        DefenseOutcome earlyOutcome = _playerView.DefenseTracker.EvaluateCurrentStrike(activeStrikeWindow, parryWindowMult);
+                        if (earlyOutcome == DefenseOutcome.ParrySuccess
+                            || earlyOutcome == DefenseOutcome.DodgeSuccess
+                            || earlyOutcome == DefenseOutcome.JumpSuccess)
+                        {
+                            HandleResolvedDefense(earlyOutcome, strike, activeStrikeIndex);
+                        }
+                    }
+                },
+                onStrikeImpact: strike =>
+                {
+                    if (!currentStrikeResolved && strikeWindowActive)
+                    {
+                        DefenseOutcome impactOutcome = _playerView.DefenseTracker != null
+                            ? _playerView.DefenseTracker.EvaluateCurrentStrike(activeStrikeWindow, parryWindowMult)
+                            : DefenseOutcome.Miss;
+
+                        DefenseWindow currentDef = _playerView.DefenseTracker != null
+                            ? _playerView.DefenseTracker.ActiveWindow
+                            : default;
+                        bool earlyWhiffedInRecovery = impactOutcome == DefenseOutcome.Miss
+                            && currentDef.Action != DefenseActionType.None
+                            && currentDef.ActiveEndTime < activeStrikeWindow.ImpactTime;
+
+                        if (impactOutcome != DefenseOutcome.Miss || earlyWhiffedInRecovery)
+                        {
+                            HandleResolvedDefense(impactOutcome, strike, activeStrikeIndex);
+                        }
+                    }
+                },
+                onStrikeEnd: strike =>
+                {
+                    if (!currentStrikeResolved)
+                    {
+                        DefenseOutcome lateOutcome = _playerView.DefenseTracker != null
+                            ? _playerView.DefenseTracker.EvaluateCurrentStrike(activeStrikeWindow, parryWindowMult)
+                            : DefenseOutcome.Miss;
+                        HandleResolvedDefense(lateOutcome, strike, activeStrikeIndex);
+                    }
+
+                    strikeWindowActive = false;
+                    activeStrikeIndex++;
+                    _playerView.DefenseTracker?.BeginNextStrike();
+                },
+                onNormalizedProgress: progress =>
+                {
+                    float curveVal = config.LungeCurve != null ? config.LungeCurve.Evaluate(progress) : progress;
+                    _enemyView.LocomotionDriver?.ApplyAttackLunge(_playerView.HomePosition, config.LungeDistance, curveVal, config.StopDistance);
+
+                    if (ShouldShowDebugBar() && activeStrikeData != null)
+                    {
+                        float cueSec = sampler.NormalizedToSeconds(activeStrikeData.TelegraphCueNormalized);
+                        float endSec = sampler.NormalizedToSeconds(activeStrikeData.ActiveEndNormalized);
+                        float windowSpan = Mathf.Max(0.25f, endSec - cueSec + 0.15f);
+                        _timingVisualizer.SetCursorProgress(Mathf.Clamp01((attackElapsed - cueSec) / windowSpan));
+                    }
+                },
+                onComplete: () => attackDone = true
+            );
+
+            while (!attackDone && !_playerStats.IsDefeated)
+            {
+                attackElapsed += Time.deltaTime;
+
+                if (_inputBuffer != null && _inputBuffer.TryConsumeInput(Time.unscaledTime, out DefenseActionType action, out float inputTs))
+                {
+                    float inputAge = Mathf.Max(0f, Time.unscaledTime - inputTs);
+                    float adjustedInputTime = Mathf.Max(0f, attackElapsed - inputAge);
+                    bool triggered = _playerView.TryTriggerDefense(action, adjustedInputTime);
+                    if (triggered && strikeWindowActive && !currentStrikeResolved && activeStrikeData != null)
+                    {
+                        DefenseOutcome reactiveOutcome = _playerView.DefenseTracker.EvaluateCurrentStrike(activeStrikeWindow, parryWindowMult);
+                        if (reactiveOutcome == DefenseOutcome.ParrySuccess
+                            || reactiveOutcome == DefenseOutcome.DodgeSuccess
+                            || reactiveOutcome == DefenseOutcome.JumpSuccess)
+                        {
+                            HandleResolvedDefense(reactiveOutcome, activeStrikeData, activeStrikeIndex);
+                        }
+                    }
+                }
+
+                yield return null;
+            }
+
+            if (_inputBuffer != null)
+            {
+                _inputBuffer.SetListening(false);
+            }
+
+            _timingVisualizer?.Hide();
+
+            if (interruptedByParryCounter && !_playerStats.IsDefeated)
+            {
+                yield return new WaitForSeconds(0.18f);
+                yield return ExecutePlayerCounterAttackRoutine();
             }
 
             if (!_playerStats.IsDefeated)
@@ -900,119 +1053,147 @@ namespace Expedition33.Combat
                 _playerView.PlayIdle();
             }
 
-            bool returned = false;
-            _enemyView.AnimateReturn(0.4f, () => returned = true);
-            while (!returned)
-                yield return null;
+            if (config.UseApproach && config.ReturnDuration > 0f && !_enemyStats.IsDefeated)
+            {
+                bool returned = false;
+                _enemyView.AnimateReturn(config.ReturnDuration, () => returned = true);
+                while (!returned)
+                    yield return null;
+            }
+            else if (!_enemyStats.IsDefeated)
+            {
+                _enemyView.PlayIdle();
+            }
         }
 
-        private IEnumerator ResolveDefenseOutcome(DefenseOutcome outcome, HitWindowDefinition strike, bool defenseAnimPlayed)
+        private IEnumerator ExecutePlayerCounterAttackRoutine()
+        {
+            AttackActionConfig counterCfg = _playerView.DefenseTracker != null && _playerView.DefenseTracker.ActiveConfig != null
+                ? _playerView.DefenseTracker.ActiveConfig.CounterAttackConfig
+                : null;
+
+            if (counterCfg == null || !counterCfg.HasConfiguredStrikes)
+            {
+                counterCfg = AttackActionConfig.CreateDefault(
+                    clip: null,
+                    fallbackDuration: 0.9f,
+                    speedScale: 1.55f,
+                    impactNormalized: 0.45f,
+                    telegraphType: AttackTelegraphType.Standard,
+                    damage: 0,
+                    startNormalized: 0.15f,
+                    approachDuration: 0.18f,
+                    stopDistance: 1.55f,
+                    lungeDistance: 0.25f
+                );
+            }
+
+            yield return ExecutePlayerAttackRoutine(counterCfg, (strike, _) =>
+            {
+                ApplyDamageToEnemy(1.4f, true, "Counter", _enemyView.transform.position);
+            });
+        }
+
+        private void ApplyParrySuccessFeedback()
         {
             int gradDefBonus = _playerLoadout != null ? _playerLoadout.GetGradientOnDefenseBonus() : 0;
+            string defenseSuffix = NotifyDefenseMechanics(DefenseOutcome.ParrySuccess);
+
+            _apPool.Generate(2);
+            _gradientMeter?.AddCharge(25 + gradDefBonus);
+            _audioPlayer?.PlayAPGain();
+            _audioPlayer?.PlayParrySuccess();
+            _playerView.PlayParryDeflect();
+            _gameFeel?.TriggerHitStop(true);
+            _gameFeel?.TriggerCameraShake(1.6f);
+
+            FloatingCombatText.Spawn(
+                _playerView.transform.position,
+                $"PERFECT PARRY! (+2 AP{defenseSuffix})",
+                Color.green,
+                1.4f
+            );
+        }
+
+        private void ApplyDodgeSuccessFeedback()
+        {
+            int gradDefBonus = _playerLoadout != null ? _playerLoadout.GetGradientOnDefenseBonus() : 0;
+            NotifyDefenseMechanics(DefenseOutcome.DodgeSuccess);
+
+            _apPool.Generate(1);
+            _gradientMeter?.AddCharge(15 + gradDefBonus);
+            _audioPlayer?.PlayAPGain();
+            _audioPlayer?.PlayDodgeSuccess();
+
+            FloatingCombatText.Spawn(
+                _playerView.transform.position,
+                "DODGED! (+1 AP)",
+                new Color(1f, 0.9f, 0.2f),
+                1.2f
+            );
+        }
+
+        private void ApplyJumpSuccessFeedback()
+        {
+            int gradDefBonus = _playerLoadout != null ? _playerLoadout.GetGradientOnDefenseBonus() : 0;
+            NotifyDefenseMechanics(DefenseOutcome.JumpSuccess);
+
+            _apPool.Generate(1);
+            _gradientMeter?.AddCharge(15 + gradDefBonus);
+            _audioPlayer?.PlayAPGain();
+            _audioPlayer?.PlayJumpSuccess();
+
+            FloatingCombatText.Spawn(
+                _playerView.transform.position,
+                "JUMPED! (+1 AP)",
+                new Color(0.3f, 0.8f, 1f),
+                1.2f
+            );
+        }
+
+        private void ApplyPlayerHitTaken(StrikePhaseData strike)
+        {
+            NotifyDefenseMechanics(DefenseOutcome.Miss);
+            _gradientMeter?.AddCharge(8);
+
+            float stanceDefMod = _playerStanceController != null ? _playerStanceController.GetDefenseMultiplier() : 1.0f;
+            float enemyAtkMod = _enemyStatusController != null ? _enemyStatusController.GetAttackMultiplier() : 1.0f;
+            float incomingMod = _playerStatusController != null ? _playerStatusController.GetIncomingDamageMultiplier() : 1.0f;
+            float pictoDef = _playerLoadout != null ? (1.0f + _playerLoadout.GetTotalDefenseBonus()) : 1.0f;
+
+            float combinedMultiplier = enemyAtkMod * incomingMod / Mathf.Max(0.1f, stanceDefMod * pictoDef);
+            DamageResult result = DamageCalculator.CalculateDamage(_enemyStats, _playerStats, combinedMultiplier, false);
+
+            if (_cheatPanel != null && _cheatPanel.GodModeActive)
+            {
+                FloatingCombatText.Spawn(_playerView.transform.position, "IMMUNE (GOD MODE)", Color.green, 1.2f);
+                return;
+            }
+
+            _playerStats.ApplyDamage(result.MitigatedDamage);
+            bool heavyHit = strike != null && strike.TelegraphType == AttackTelegraphType.HeavyUnblockable;
+            _playerView.PlayHitReact(heavyHit);
+            _playerView.FlashColor(Color.red, 0.22f);
+            _audioPlayer?.PlayHit();
+            _gameFeel?.TriggerHitStop(heavyHit);
+            _gameFeel?.TriggerCameraShake(heavyHit ? 1.4f : 1.0f);
+
+            FloatingCombatText.Spawn(
+                _playerView.transform.position,
+                $"-{result.MitigatedDamage}",
+                Color.red,
+                1f
+            );
+        }
+
+        private string NotifyDefenseMechanics(DefenseOutcome outcome)
+        {
             string defenseSuffix = string.Empty;
             foreach (var mechanic in _playerMechanics)
             {
                 mechanic.OnDefenseResolved(outcome, ref defenseSuffix);
             }
-
-            switch (outcome)
-            {
-                case DefenseOutcome.ParrySuccess:
-                    _apPool.Generate(2);
-                    _gradientMeter?.AddCharge(25 + gradDefBonus);
-                    _audioPlayer?.PlayAPGain();
-                    _audioPlayer?.PlayParrySuccess();
-                    _gameFeel?.TriggerHitStop(true);
-                    _gameFeel?.TriggerCameraShake(1.6f);
-
-                    FloatingCombatText.Spawn(
-                        _playerView.transform.position,
-                        $"PERFECT PARRY! (+2 AP{defenseSuffix})",
-                        Color.green,
-                        1.4f
-                    );
-
-                    yield return new WaitForSeconds(0.2f);
-
-                    bool counterComplete = false;
-                    _playerView.PlayCounterAttack(_enemyView.transform.position, () =>
-                    {
-                        ApplyDamageToEnemy(1.4f, true, "Counter", _enemyView.transform.position);
-                    }, () => counterComplete = true);
-
-                    while (!counterComplete)
-                        yield return null;
-                    break;
-
-                case DefenseOutcome.DodgeSuccess:
-                    _apPool.Generate(1);
-                    _gradientMeter?.AddCharge(15 + gradDefBonus);
-                    _audioPlayer?.PlayAPGain();
-                    if (!defenseAnimPlayed)
-                    {
-                        _playerView.PlayDodge();
-                    }
-                    _audioPlayer?.PlayDodgeSuccess();
-                    FloatingCombatText.Spawn(
-                        _playerView.transform.position,
-                        "DODGED! (+1 AP)",
-                        new Color(1f, 0.9f, 0.2f),
-                        1.2f
-                    );
-                    yield return new WaitForSeconds(0.45f);
-                    break;
-
-                case DefenseOutcome.JumpSuccess:
-                    _apPool.Generate(1);
-                    _gradientMeter?.AddCharge(15 + gradDefBonus);
-                    _audioPlayer?.PlayAPGain();
-                    if (!defenseAnimPlayed)
-                    {
-                        _playerView.PlayJump(0.35f);
-                    }
-                    _audioPlayer?.PlayJumpSuccess();
-                    FloatingCombatText.Spawn(
-                        _playerView.transform.position,
-                        "JUMPED! (+1 AP)",
-                        new Color(0.3f, 0.8f, 1f),
-                        1.2f
-                    );
-                    yield return new WaitForSeconds(0.55f);
-                    break;
-
-                default:
-                    _gradientMeter?.AddCharge(8);
-                    float stanceDefMod = _playerStanceController != null ? _playerStanceController.GetDefenseMultiplier() : 1.0f;
-                    float enemyAtkMod = _enemyStatusController != null ? _enemyStatusController.GetAttackMultiplier() : 1.0f;
-                    float incomingMod = _playerStatusController != null ? _playerStatusController.GetIncomingDamageMultiplier() : 1.0f;
-                    float pictoDef = _playerLoadout != null ? (1.0f + _playerLoadout.GetTotalDefenseBonus()) : 1.0f;
-
-                    float combinedMultiplier = enemyAtkMod * incomingMod / Mathf.Max(0.1f, stanceDefMod * pictoDef);
-                    DamageResult result = DamageCalculator.CalculateDamage(_enemyStats, _playerStats, combinedMultiplier, false);
-
-                    if (_cheatPanel != null && _cheatPanel.GodModeActive)
-                    {
-                        FloatingCombatText.Spawn(_playerView.transform.position, "IMMUNE (GOD MODE)", Color.green, 1.2f);
-                    }
-                    else
-                    {
-                        _playerStats.ApplyDamage(result.MitigatedDamage);
-                        _playerView.PlayHitReact();
-                        _playerView.FlashColor(Color.red, 0.22f);
-                        _audioPlayer?.PlayHit();
-                        _gameFeel?.TriggerHitStop(false);
-                        _gameFeel?.TriggerCameraShake(1f);
-
-                        FloatingCombatText.Spawn(
-                            _playerView.transform.position,
-                            $"-{result.MitigatedDamage}",
-                            Color.red,
-                            1f
-                        );
-                    }
-                    yield return new WaitForSeconds(0.4f);
-                    break;
-            }
+            return defenseSuffix;
         }
 
         private void OnDestroy()

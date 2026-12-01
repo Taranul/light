@@ -10,10 +10,24 @@ namespace Expedition33.Combat
         [SerializeField] private AttackTelegraphType _telegraphType = AttackTelegraphType.Standard;
         [SerializeField] private HitWindowDefinition[] _strikes;
 
+        [Header("Animation & Timing")]
+        [SerializeField] private AttackActionConfig _actionConfig;
+
         public string AttackName => _attackName;
         public float WindupDuration => _windupDuration;
         public AttackTelegraphType TelegraphType => _telegraphType;
         public HitWindowDefinition[] Strikes => _strikes;
+        public AttackActionConfig ActionConfig => _actionConfig;
+
+        public AttackActionConfig ResolveActionConfig()
+        {
+            if (_actionConfig != null && _actionConfig.HasConfiguredStrikes)
+            {
+                return _actionConfig;
+            }
+
+            return AttackActionConfig.FromLegacyHitWindows(_strikes, _windupDuration);
+        }
 
         public static EnemyAttackPatternSO CreateDefaultPattern(string name, AttackTelegraphType type, float strikeOffset, int damage)
         {

@@ -16,6 +16,12 @@ namespace Expedition33.Combat
         [SerializeField] private Sprite _portraitIcon;
         [SerializeField] private List<CharacterMechanicSO> _mechanics = new();
 
+        [Header("Animation & Timing Configs")]
+        [SerializeField] private ActorAnimationSetSO _animationSet;
+        [SerializeField] private DefenseTimingConfigSO _defenseTimingConfig;
+        [SerializeField] private AttackActionConfig _basicAttackConfig;
+        [SerializeField] private AttackActionConfig _gradientAttackConfig;
+
         public string ActorName => _actorName;
         public int MaxHealth => _maxHealth;
         public int AttackPower => _attackPower;
@@ -25,6 +31,10 @@ namespace Expedition33.Combat
         public Color TintColor => _tintColor;
         public Sprite PortraitIcon => _portraitIcon;
         public IReadOnlyList<CharacterMechanicSO> Mechanics => _mechanics;
+        public ActorAnimationSetSO AnimationSet => _animationSet;
+        public DefenseTimingConfigSO DefenseTimingConfig => _defenseTimingConfig;
+        public AttackActionConfig BasicAttackConfig => _basicAttackConfig;
+        public AttackActionConfig GradientAttackConfig => _gradientAttackConfig;
 
         public CombatActorStats CreateStats()
         {

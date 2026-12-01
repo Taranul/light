@@ -21,3 +21,4 @@ MonoBehaviour:
   _tintColor: {r: 1, g: 0.55, b: 0.55, a: 1}
   _portraitIcon: {fileID: 0}
   _mechanics: []
+  _animationSet: {fileID: 11400000, guid: d4000000000000000000000000000001, type: 2}

@@ -14,6 +14,9 @@ namespace Expedition33.Combat
         [SerializeField] private int _statusDuration = 0;
         [SerializeField] private bool _consumesOvercharge = false;
 
+        [Header("Animation & Timing")]
+        [SerializeField] private AttackActionConfig _actionConfig;
+
         public string SkillName => _skillName;
         public int APCost => _apCost;
         public float DamageMultiplier => _damageMultiplier;
@@ -22,6 +25,22 @@ namespace Expedition33.Combat
         public StatusEffectType InflictedStatus => _inflictedStatus;
         public int StatusDuration => _statusDuration;
         public bool ConsumesOvercharge => _consumesOvercharge;
+        public AttackActionConfig ActionConfig => _actionConfig;
+
+        public AttackActionConfig ResolveActionConfig()
+        {
+            if (_actionConfig != null && (_actionConfig.HasConfiguredStrikes || _actionConfig.Clip != null))
+            {
+                return _actionConfig;
+            }
+
+            return AttackActionConfig.CreateDefault(
+                clip: null,
+                fallbackDuration: 1.25f,
+                speedScale: 1.25f,
+                impactNormalized: 0.62f
+            );
+        }
 
         public static SkillDefinitionSO CreateSkill(
             string name,

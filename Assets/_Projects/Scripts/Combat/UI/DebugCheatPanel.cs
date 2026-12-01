@@ -26,6 +26,8 @@ namespace Expedition33.Combat
         [SerializeField] private Button _godModeButton;
         [SerializeField] private Button _widenParryButton;
         [SerializeField] private Button _normalParryButton;
+        [SerializeField] private Button _toggleTimingBarButton;
+        [SerializeField] private Button _cycleEnemySpeedButton;
         [SerializeField] private Button _closeButton;
 
         // Internal references injected by BattleManager
@@ -36,9 +38,13 @@ namespace Expedition33.Combat
 
         private bool _godModeActive;
         private bool _widenedParry;
+        private bool _showDebugTimingBar;
+        private float _enemyAttackSpeedMultiplier = 1f;
         private bool _isVisible;
 
         public bool GodModeActive => _godModeActive;
+        public bool ShowDebugTimingBar => _showDebugTimingBar;
+        public float EnemyAttackSpeedMultiplier => _enemyAttackSpeedMultiplier;
 
         private void Awake()
         {
@@ -64,6 +70,12 @@ namespace Expedition33.Combat
 
             if (_normalParryButton != null)
                 _normalParryButton.onClick.AddListener(CheatNormalParry);
+
+            if (_toggleTimingBarButton != null)
+                _toggleTimingBarButton.onClick.AddListener(ToggleTimingBar);
+
+            if (_cycleEnemySpeedButton != null)
+                _cycleEnemySpeedButton.onClick.AddListener(CycleEnemySpeed);
 
             if (_closeButton != null)
                 _closeButton.onClick.AddListener(() => SetVisible(false));
@@ -111,9 +123,10 @@ namespace Expedition33.Combat
             if (_statusLabel == null) return;
             string godTag = _godModeActive ? "<color=#44FF44>ON</color>" : "<color=#FF4444>OFF</color>";
             string parryTag = _widenedParry ? "<color=#44FF44>WIDE</color>" : "<color=#CCCCCC>NORMAL</color>";
+            string barTag = _showDebugTimingBar ? "<color=#44FF44>ON</color>" : "<color=#888888>OFF</color>";
             _statusLabel.text =
-                $"GOD MODE: {godTag}\n" +
-                $"PARRY WINDOW: {parryTag}\n" +
+                $"GOD MODE: {godTag} | PARRY: {parryTag}\n" +
+                $"DEBUG BAR: {barTag} | ENEMY SPD: {_enemyAttackSpeedMultiplier:0.00}x\n" +
                 $"<size=13><color=#888888>[F12] toggle panel</color></size>";
         }
 
@@ -156,6 +169,25 @@ namespace Expedition33.Combat
         {
             _widenedParry = false;
             Log("Cheat: Parry window reset to normal.");
+            RefreshStatus();
+        }
+
+        public void ToggleTimingBar()
+        {
+            _showDebugTimingBar = !_showDebugTimingBar;
+            Log($"Debug: Timing visualizer {(_showDebugTimingBar ? "SHOWN" : "HIDDEN")}.");
+            RefreshStatus();
+        }
+
+        public void CycleEnemySpeed()
+        {
+            _enemyAttackSpeedMultiplier = _enemyAttackSpeedMultiplier switch
+            {
+                < 0.85f => 1.0f,
+                < 1.15f => 1.25f,
+                _ => 0.75f
+            };
+            Log($"Debug: Enemy attack speed set to {_enemyAttackSpeedMultiplier:0.00}x.");
             RefreshStatus();
         }
 

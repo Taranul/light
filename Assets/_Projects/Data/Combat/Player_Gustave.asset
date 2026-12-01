@@ -19,3 +19,5 @@ MonoBehaviour:
   _agility: 12
   _isPlayer: 1
   _tintColor: {r: 0.85, g: 0.95, b: 1, a: 1}
+  _animationSet: {fileID: 11400000, guid: d4000000000000000000000000000001, type: 2}
+  _defenseTimingConfig: {fileID: 11400000, guid: d4000000000000000000000000000004, type: 2}

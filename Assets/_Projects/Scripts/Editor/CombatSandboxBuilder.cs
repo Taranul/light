@@ -966,6 +966,8 @@ namespace Expedition33.EditorTools
             var cpGodModeBtn = CreateCheatBtn("Toggle God Mode", new Color(0.15f, 0.35f, 0.15f, 0.95f));
             var cpWidenParryBtn = CreateCheatBtn("Widen Parry (2x)", new Color(0.22f, 0.25f, 0.35f, 0.95f));
             var cpNormalParryBtn = CreateCheatBtn("Normal Parry (1x)", new Color(0.22f, 0.22f, 0.25f, 0.95f));
+            var cpTimingBarBtn = CreateCheatBtn("Debug Timing Bar", new Color(0.20f, 0.28f, 0.36f, 0.95f));
+            var cpEnemySpeedBtn = CreateCheatBtn("Cycle Enemy Speed", new Color(0.28f, 0.22f, 0.32f, 0.95f));
             var cpCloseBtn = CreateCheatBtn("Close [F12]", new Color(0.28f, 0.12f, 0.12f, 0.95f));
 
             var soCp = new SerializedObject(cpComp);
@@ -977,6 +979,8 @@ namespace Expedition33.EditorTools
             soCp.FindProperty("_godModeButton").objectReferenceValue = cpGodModeBtn;
             soCp.FindProperty("_widenParryButton").objectReferenceValue = cpWidenParryBtn;
             soCp.FindProperty("_normalParryButton").objectReferenceValue = cpNormalParryBtn;
+            soCp.FindProperty("_toggleTimingBarButton").objectReferenceValue = cpTimingBarBtn;
+            soCp.FindProperty("_cycleEnemySpeedButton").objectReferenceValue = cpEnemySpeedBtn;
             soCp.FindProperty("_closeButton").objectReferenceValue = cpCloseBtn;
             soCp.ApplyModifiedPropertiesWithoutUndo();
 
