@@ -58,7 +58,6 @@ namespace Expedition33.Combat
     public interface ICharacterMechanic
     {
         void Initialize(CombatMechanicContext context);
-        void OnBasicAttackQTE(QTEOutcome outcome);
         void OnDefenseResolved(DefenseOutcome outcome, ref string feedbackSuffix);
         void ModifySkillMultiplier(SkillDefinitionSO skill, ref float extraMultiplier);
         void Cleanup();

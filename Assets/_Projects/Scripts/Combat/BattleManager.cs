@@ -22,7 +22,6 @@ namespace Expedition33.Combat
         [SerializeField] private GameFeelManager _gameFeel;
         [SerializeField] private InputBuffer _inputBuffer;
         [SerializeField] private TimingVisualizerUI _timingVisualizer;
-        [SerializeField] private OffensiveQTEWidget _qteWidget;
         [SerializeField] private CombatCameraController _cameraController;
         [SerializeField] private FreeAimHUD _freeAimHUD;
         [SerializeField] private BattleResultScreen _resultScreen;
@@ -602,56 +601,9 @@ namespace Expedition33.Combat
 
             _playerView.PlayAttack(speed: 1.35f);
 
-            QTEOutcome qteResult = QTEOutcome.None;
-            bool qteComplete = false;
-            float attackElapsed = 0f;
+            yield return new WaitForSeconds(0.78f);
 
-            if (_qteWidget != null)
-            {
-                var qteDef = new QTEWindowDefinition(0.75f, 0.50f, 0.08f, 0.16f);
-                _qteWidget.StartQTE(qteDef, _enemyView.transform.position, res =>
-                {
-                    qteResult = res;
-                    qteComplete = true;
-                });
-            }
-            else
-            {
-                yield return new WaitForSeconds(0.50f);
-                attackElapsed = 0.50f;
-                qteComplete = true;
-            }
-
-            while (!qteComplete || attackElapsed < 0.78f)
-            {
-                attackElapsed += Time.deltaTime;
-                yield return null;
-            }
-
-            float multiplier = 1f;
-            bool isCrit = false;
-
-            if (qteResult == QTEOutcome.Perfect)
-            {
-                multiplier = 1.5f;
-                isCrit = true;
-                _audioPlayer?.PlayQTESuccess();
-            }
-            else if (qteResult == QTEOutcome.Good)
-            {
-                multiplier = 1.15f;
-            }
-            else
-            {
-                multiplier = 0.85f;
-            }
-
-            foreach (var mechanic in _playerMechanics)
-            {
-                mechanic.OnBasicAttackQTE(qteResult);
-            }
-
-            ApplyDamageToEnemy(multiplier, isCrit, "Strike", _enemyView.transform.position);
+            ApplyDamageToEnemy(1f, false, "Strike", _enemyView.transform.position);
 
             yield return new WaitForSeconds(0.4f);
 
@@ -681,44 +633,7 @@ namespace Expedition33.Combat
 
             _playerView.PlayAttack(speed: 1.25f);
 
-            QTEOutcome qteResult = QTEOutcome.None;
-            bool qteComplete = false;
-            float attackElapsed = 0f;
-
-            if (_qteWidget != null)
-            {
-                _qteWidget.StartQTE(skill.QTEConfig, _enemyView.transform.position, res =>
-                {
-                    qteResult = res;
-                    qteComplete = true;
-                });
-            }
-            else
-            {
-                yield return new WaitForSeconds(0.6f);
-                attackElapsed = 0.6f;
-                qteComplete = true;
-            }
-
-            while (!qteComplete || attackElapsed < 0.84f)
-            {
-                attackElapsed += Time.deltaTime;
-                yield return null;
-            }
-
-            float bonusMultiplier = 1f;
-            bool isCrit = false;
-
-            if (qteResult == QTEOutcome.Perfect)
-            {
-                bonusMultiplier = 1.4f;
-                isCrit = true;
-                _audioPlayer?.PlayQTESuccess();
-            }
-            else if (qteResult == QTEOutcome.Good)
-            {
-                bonusMultiplier = 1.1f;
-            }
+            yield return new WaitForSeconds(0.84f);
 
             float extraMultiplier = 0f;
 
@@ -727,9 +642,9 @@ namespace Expedition33.Combat
                 mechanic.ModifySkillMultiplier(skill, ref extraMultiplier);
             }
 
-            float finalMultiplier = (skill.DamageMultiplier + extraMultiplier) * bonusMultiplier;
+            float finalMultiplier = skill.DamageMultiplier + extraMultiplier;
 
-            ApplyDamageToEnemy(finalMultiplier, isCrit, skill.SkillName, _enemyView.transform.position);
+            ApplyDamageToEnemy(finalMultiplier, false, skill.SkillName, _enemyView.transform.position);
 
             if (skill.InflictedStatus != StatusEffectType.None && !_enemyStats.IsDefeated)
             {

@@ -208,10 +208,6 @@ namespace Expedition33.Combat
             }
         }
 
-        public void OnBasicAttackQTE(QTEOutcome outcome)
-        {
-        }
-
         public void OnDefenseResolved(DefenseOutcome outcome, ref string feedbackSuffix)
         {
         }

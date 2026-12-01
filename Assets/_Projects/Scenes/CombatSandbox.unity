@@ -2183,6 +2183,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Player_Gustave
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 2df901aaceb443a4e91a2626dab4a20f, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -2213,6 +2217,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Expedition33.Combat::Expedition33.Combat.CombatActorView
   _animator: {fileID: 0}
   _renderers: []
+  _hipsTransform: {fileID: 0}
+  _forwardHipsScale: 0.28
+  _maxForwardHipsOffset: 0.48
+  _lateralHipsScale: 0.45
+  _maxLateralHipsOffset: 0.85
 --- !u!95 &366323945
 Animator:
   serializedVersion: 7
@@ -3568,6 +3577,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Expedition33.Combat::Expedition33.Combat.CombatActorView
   _animator: {fileID: 0}
   _renderers: []
+  _hipsTransform: {fileID: 0}
+  _forwardHipsScale: 0.28
+  _maxForwardHipsOffset: 0.48
+  _lateralHipsScale: 0.45
+  _maxLateralHipsOffset: 0.85
 --- !u!114 &495423481
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6405,7 +6419,6 @@ MonoBehaviour:
   _gameFeel: {fileID: 1128249122}
   _inputBuffer: {fileID: 1128249121}
   _timingVisualizer: {fileID: 188933923}
-  _qteWidget: {fileID: 387930226}
   _cameraController: {fileID: 1180989729}
   _freeAimHUD: {fileID: 1465568096}
   _resultScreen: {fileID: 210861806}
@@ -6422,6 +6435,7 @@ MonoBehaviour:
   _equippedLuminas:
   - {fileID: 11400000, guid: ae6297ddb7f3c104e90649e86f877626, type: 2}
   - {fileID: 11400000, guid: 2f8d33931602d644e84a8edb989e8623, type: 2}
+  _allowFreeAim: 1
 --- !u!114 &1128249121
 MonoBehaviour:
   m_ObjectHideFlags: 0

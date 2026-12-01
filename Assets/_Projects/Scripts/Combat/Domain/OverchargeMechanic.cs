@@ -3,14 +3,13 @@ using UnityEngine;
 namespace Expedition33.Combat
 {
     /// <summary>
-    /// Isolated Overcharge runtime mechanic: builds charges on Perfect QTE/Parry
+    /// Isolated Overcharge runtime mechanic: builds charges on Perfect Parry
     /// and discharges them to empower skills marked ConsumesOvercharge.
     /// </summary>
     public class OverchargeMechanic : ICharacterMechanic
     {
         private readonly int _maxCharges;
         private readonly float _damageBonusPerCharge;
-        private readonly int _chargesOnPerfectAttackQTE;
         private readonly int _chargesOnPerfectParry;
 
         private OverchargeMeter _meter;
@@ -21,12 +20,10 @@ namespace Expedition33.Combat
         public OverchargeMechanic(
             int maxCharges = 3,
             float damageBonusPerCharge = 0.35f,
-            int chargesOnPerfectAttackQTE = 1,
             int chargesOnPerfectParry = 1)
         {
             _maxCharges = Mathf.Max(1, maxCharges);
             _damageBonusPerCharge = Mathf.Max(0f, damageBonusPerCharge);
-            _chargesOnPerfectAttackQTE = Mathf.Max(0, chargesOnPerfectAttackQTE);
             _chargesOnPerfectParry = Mathf.Max(0, chargesOnPerfectParry);
         }
 
@@ -46,23 +43,6 @@ namespace Expedition33.Combat
             _context?.CheatPanel?.RegisterOverchargeMeter(_meter);
             _context?.HUD?.SetOverchargeVisible(true);
             _context?.HUD?.UpdatePlayerOvercharge(_meter.CurrentCharges, _meter.MaxCharges);
-        }
-
-        public void OnBasicAttackQTE(QTEOutcome outcome)
-        {
-            if (_meter == null || outcome != QTEOutcome.Perfect || _chargesOnPerfectAttackQTE <= 0)
-                return;
-
-            _meter.AddCharge(_chargesOnPerfectAttackQTE);
-
-            if (_context?.PlayerView != null)
-            {
-                FloatingCombatText.Spawn(
-                    _context.PlayerView.transform.position + Vector3.up * 1.5f,
-                    $"+{_chargesOnPerfectAttackQTE} OVERCHARGE",
-                    new Color(1f, 0.85f, 0.2f),
-                    1.3f);
-            }
         }
 
         public void OnDefenseResolved(DefenseOutcome outcome, ref string feedbackSuffix)

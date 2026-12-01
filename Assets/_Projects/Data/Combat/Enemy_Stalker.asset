@@ -20,3 +20,4 @@ MonoBehaviour:
   _isPlayer: 0
   _tintColor: {r: 1, g: 0.55, b: 0.55, a: 1}
   _portraitIcon: {fileID: 0}
+  _mechanics: []

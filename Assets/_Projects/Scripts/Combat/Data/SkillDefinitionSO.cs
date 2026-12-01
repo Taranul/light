@@ -9,7 +9,6 @@ namespace Expedition33.Combat
         [SerializeField] private int _apCost = 2;
         [SerializeField] private float _damageMultiplier = 1.5f;
         [SerializeField] private string _description = "Strikes with concentrated force.";
-        [SerializeField] private QTEWindowDefinition _qteConfig = new QTEWindowDefinition(0.85f, 0.60f, 0.08f, 0.16f);
         [SerializeField] private int _hitCount = 1;
         [SerializeField] private StatusEffectType _inflictedStatus = StatusEffectType.None;
         [SerializeField] private int _statusDuration = 0;
@@ -19,7 +18,6 @@ namespace Expedition33.Combat
         public int APCost => _apCost;
         public float DamageMultiplier => _damageMultiplier;
         public string Description => _description;
-        public QTEWindowDefinition QTEConfig => _qteConfig;
         public int HitCount => _hitCount;
         public StatusEffectType InflictedStatus => _inflictedStatus;
         public int StatusDuration => _statusDuration;
@@ -39,7 +37,6 @@ namespace Expedition33.Combat
             skill._apCost = apCost;
             skill._damageMultiplier = multiplier;
             skill._description = desc;
-            skill._qteConfig = new QTEWindowDefinition(0.85f, 0.58f, 0.08f, 0.16f);
             skill._inflictedStatus = status;
             skill._statusDuration = statusDuration;
             skill._consumesOvercharge = consumesOvercharge;

@@ -23,7 +23,6 @@ namespace Expedition33.Tests
             var so = OverchargeMechanicSO.Create(
                 maxCharges: 4,
                 damageBonusPerCharge: 0.5f,
-                chargesOnPerfectAttackQTE: 2,
                 chargesOnPerfectParry: 1);
 
             var mechanic = so.CreateRuntimeMechanic() as OverchargeMechanic;
@@ -51,20 +50,6 @@ namespace Expedition33.Tests
             mechanic.Initialize(new CombatMechanicContext(null, null, null, loadout, null));
 
             Assert.AreEqual(2, mechanic.Meter.CurrentCharges);
-        }
-
-        [Test]
-        public void OverchargeMechanic_GainsChargeOnlyOnPerfectAttackQTE()
-        {
-            var mechanic = new OverchargeMechanic(maxCharges: 3, chargesOnPerfectAttackQTE: 1);
-            mechanic.Initialize(new CombatMechanicContext(null, null, null, null, null));
-
-            mechanic.OnBasicAttackQTE(QTEOutcome.None);
-            mechanic.OnBasicAttackQTE(QTEOutcome.Good);
-            Assert.AreEqual(0, mechanic.Meter.CurrentCharges);
-
-            mechanic.OnBasicAttackQTE(QTEOutcome.Perfect);
-            Assert.AreEqual(1, mechanic.Meter.CurrentCharges);
         }
 
         [Test]

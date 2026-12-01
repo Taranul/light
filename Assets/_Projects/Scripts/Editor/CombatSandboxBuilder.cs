@@ -617,59 +617,7 @@ namespace Expedition33.EditorTools
             soTiming.FindProperty("_resultText").objectReferenceValue = resText;
             soTiming.ApplyModifiedPropertiesWithoutUndo();
 
-            // 6. Offensive QTE Widget
-            var qteObj = new GameObject("OffensiveQTEWidget");
-            qteObj.transform.SetParent(canvasGo.transform, false);
-            var qteRect = qteObj.AddComponent<RectTransform>();
-            qteRect.sizeDelta = new Vector2(300f, 300f);
-            var qteComp = qteObj.AddComponent<OffensiveQTEWidget>();
-
-            var trRingObj = new GameObject("TargetRing");
-            trRingObj.transform.SetParent(qteObj.transform, false);
-            var trrRect = trRingObj.AddComponent<RectTransform>();
-            trrRect.sizeDelta = new Vector2(90f, 90f);
-            var trrImg = trRingObj.AddComponent<Image>();
-            trrImg.color = new Color(1f, 1f, 1f, 0.85f);
-
-            var shRingObj = new GameObject("ShrinkingRing");
-            shRingObj.transform.SetParent(qteObj.transform, false);
-            var shrRect = shRingObj.AddComponent<RectTransform>();
-            shrRect.sizeDelta = new Vector2(280f, 280f);
-            var shrImg = shRingObj.AddComponent<Image>();
-            shrImg.color = new Color(1f, 0.85f, 0.2f, 0.9f);
-
-            var qtePromptObj = new GameObject("Prompt");
-            qtePromptObj.transform.SetParent(qteObj.transform, false);
-            var qprRect = qtePromptObj.AddComponent<RectTransform>();
-            qprRect.anchoredPosition = new Vector2(0f, 85f);
-            qprRect.sizeDelta = new Vector2(300f, 50f);
-            var qprText = qtePromptObj.AddComponent<TextMeshProUGUI>();
-            qprText.fontSize = 20;
-            qprText.fontStyle = FontStyles.Bold;
-            qprText.alignment = TextAlignmentOptions.Center;
-            qprText.text = "TIMED STRIKE!\n<b>[SPACE]</b>";
-
-            var qteResObj = new GameObject("Result");
-            qteResObj.transform.SetParent(qteObj.transform, false);
-            var qreRect = qteResObj.AddComponent<RectTransform>();
-            qreRect.anchoredPosition = new Vector2(0f, -85f);
-            qreRect.sizeDelta = new Vector2(300f, 50f);
-            var qreText = qteResObj.AddComponent<TextMeshProUGUI>();
-            qreText.fontSize = 28;
-            qreText.fontStyle = FontStyles.Bold;
-            qreText.alignment = TextAlignmentOptions.Center;
-
-            var soQte = new SerializedObject(qteComp);
-            soQte.FindProperty("_container").objectReferenceValue = qteObj;
-            soQte.FindProperty("_targetRingRect").objectReferenceValue = trrRect;
-            soQte.FindProperty("_shrinkingRingRect").objectReferenceValue = shrRect;
-            soQte.FindProperty("_targetRingImage").objectReferenceValue = trrImg;
-            soQte.FindProperty("_shrinkingRingImage").objectReferenceValue = shrImg;
-            soQte.FindProperty("_promptText").objectReferenceValue = qprText;
-            soQte.FindProperty("_resultText").objectReferenceValue = qreText;
-            soQte.ApplyModifiedPropertiesWithoutUndo();
-
-            // 7. Free Aim HUD Overlay
+            // 6. Free Aim HUD Overlay
             var freeAimHudObj = new GameObject("FreeAimHUD");
             freeAimHudObj.transform.SetParent(canvasGo.transform, false);
             var faHudRect = freeAimHudObj.AddComponent<RectTransform>();
@@ -1124,7 +1072,6 @@ namespace Expedition33.EditorTools
             soBattle.FindProperty("_gameFeel").objectReferenceValue = gameFeel;
             soBattle.FindProperty("_inputBuffer").objectReferenceValue = inputBuf;
             soBattle.FindProperty("_timingVisualizer").objectReferenceValue = timingComp;
-            soBattle.FindProperty("_qteWidget").objectReferenceValue = qteComp;
             soBattle.FindProperty("_cameraController").objectReferenceValue = camController;
             soBattle.FindProperty("_freeAimHUD").objectReferenceValue = freeAimComp;
             soBattle.FindProperty("_resultScreen").objectReferenceValue = rsComp;
